@@ -1,0 +1,89 @@
+*{box-sizing:border-box} [hidden]{display:none!important}
+:root{--gold:#daba80;--red:#b43421;--paper:#f2e5ca;--serif:"Noto Serif CJK TC","PMingLiU",serif}
+body{margin:0;background:#151618;color:#f8efdc;font:15px "Microsoft JhengHei","Noto Sans CJK TC",sans-serif;min-width:980px;min-height:620px;height:100dvh;display:flex;flex-direction:column}
+button,select{font:inherit;color:inherit;border:1px solid #494743;border-radius:5px;padding:8px 12px;background:#252525;cursor:pointer}
+button:hover:not(:disabled),select:hover:not(:disabled){border-color:var(--gold);background:#38332c}
+button:disabled,select:disabled{opacity:.48;cursor:default}
+button:focus-visible,select:focus-visible{outline:2px solid var(--gold)}
+header,footer,.bar,.section,#controls,#review,.brand{display:flex;align-items:center;gap:14px}
+header{padding:0 2vw;height:clamp(62px,9vh,88px);border-bottom:1px solid #706046;background:linear-gradient(107deg,#121212,#26221c 55%,#141416)}
+.brand{letter-spacing:2px;font:bold clamp(17px,1.6vw,26px) Georgia;padding-right:22px;border-right:1px solid #605444}
+.brand i,.sun{border-radius:50%;width:36px;height:36px;border:5px solid #cf3f28;border-top-width:2px;transform:rotate(-35deg);box-shadow:inset 2px 0 #bc4223,-1px 1px #d6502a}
+header b,.section b,.bar b{font: bold 18px var(--serif);letter-spacing:.16em}
+small,#size,#dest,footer,#connection,.section span{font-size:13px;color:#bdb6a9}
+#connection:before{content:'';display:inline-block;height:8px;width:8px;background:#d2a565;border-radius:50%;margin-right:9px}
+#connection.live:before{background:#7fc39a}
+#full{font-size:24px;padding:1px 9px}
+.spacer{flex:1}
+main{flex:1;min-height:0;display:grid;grid-template-columns:clamp(194px,17vw,292px) minmax(0,1fr) clamp(220px,21vw,370px)}
+.left,.middle,.paper{display:flex;flex-direction:column;min-height:0}
+.left{background:#1d1d1d;padding:0 1.1vw 16px;border-right:1px solid #393632}
+.section,.bar{height:clamp(46px,7vh,68px);flex-shrink:0;justify-content:space-between}
+.section b{font-size:16px;color:var(--gold)}
+#grid{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(8,1fr);min-height:0;gap:clamp(4px,.85vh,12px);flex:1}
+#grid button{display:flex;align-items:center;justify-content:space-between;padding:0 .85vw;font: bold clamp(17px,2.6vh,28px) var(--serif);min-height:0}
+#grid span{font:13px Arial;color:#b8af9d}
+#grid button.active,.red:not(:disabled){background:linear-gradient(100deg,#9e2c1c,#c94026);border-color:#e55d37;color:#fff}
+#grid .active span{color:white}
+#grid button:last-child{grid-column:span 2;font-size:16px}
+#grid button:nth-child(13){font-size:16px}
+.middle{padding:0 1.45vw 16px}
+.bar{justify-content:flex-start;gap:8px}
+.bar button{font-size:13px;padding:5px 10px}
+#size{font-family:monospace;margin-left:6px}
+#stage{position:relative;flex:1;min-height:0;display:grid;place-items:center;overflow:hidden;background:#0c0d0e;border:1px solid #3f3b33;border-radius:5px}
+#feed{position:absolute;overflow:hidden;touch-action:none;cursor:crosshair}
+video,#still{display:block;position:absolute;inset:0;width:100%;height:100%;user-select:none;pointer-events:none}
+#rect{position:absolute;outline:2px solid #ffcf70;box-shadow:0 0 0 3000px #05060942;cursor:move}
+#rect i{position:absolute;right:-3px;bottom:-3px;width:19px;height:19px;border:solid #fff6d6;border-width:0 5px 5px 0;cursor:nwse-resize}
+#timer{position:absolute;font: bold 54px Georgia;text-shadow:0 2px 8px black;pointer-events:none}
+#empty{text-align:center;padding:20px;color:#c8bfae;max-width:460px}
+.sun{margin:auto;width:65px;height:65px;border-width:10px 6px 3px 9px}
+h2{font-family:var(--serif);letter-spacing:.14em}
+#message{font-size:14px;color:#d3c7b2;padding:12px 0;text-align:center}
+#controls,#review{justify-content:center;gap:8px}
+#controls span{font-size:14px;color:#ccbda1;width:122px;text-align:center}
+#amount{width:122px}
+.red{min-width:110px;font-weight:bold}
+#shoot{width:38%;font-size:18px;letter-spacing:.15em}
+.red:hover:not(:disabled){filter:brightness(1.18)}
+#review button{padding:9px 10px;font-size:14px}
+#idx{min-width:48px;text-align:center}
+.paper{background:radial-gradient(ellipse at 50% 30%,#fff9e9,transparent 75%),repeating-linear-gradient(112deg,#00000002 0 1px,transparent 1px 4px),var(--paper);color:#2a221b;text-align:center;align-items:center;padding:clamp(15px,3.4vh,45px) 1.5vw;border-left:4px double #ad9264;gap:1.4vh}
+.eyebrow{font:bold 17px var(--serif);width:100%;border-block:1px solid #af956d;padding:1vh 0}
+#kanji{color:#ab301d;border:3px double currentColor;border-radius:7px;font:bold clamp(32px,6.2vh,72px)/1.18 var(--serif);transform:rotate(-4deg);margin-top:1.2vh;padding:1px 6px}
+#en{font:bold 13px Georgia;letter-spacing:.14em;color:#7c6141}
+#ref{display:block;width:100%;min-height:0;flex:1;mix-blend-mode:multiply;pointer-events:none}
+#hint{font-size:14px;line-height:1.65;margin:0}
+#counter{width:100%;margin-top:auto;font-weight:bold;border-top:1px solid #ad9264;padding-top:1.5vh}
+footer{background:#111;border-top:1px solid #393632;padding:8px 1.6vw}
+#dest{font-family:monospace;color:var(--gold)}
+#grid button:nth-child(13){grid-column:span 2}
+#cross{min-height:0;width:100%;flex:1;object-fit:contain;mix-blend-mode:multiply}
+#kanji{font-size:clamp(30px,5vh,54px)}
+#bones{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#tracking{display:flex;gap:16px;align-items:center;margin-bottom:10px;min-height:27px;font-size:14px}
+#tracking label,#controls label{display:flex;gap:7px;align-items:center;cursor:pointer;white-space:nowrap}
+#tracking input{accent-color:#c54028;height:17px;width:17px;margin:0}
+#status{font-size:14px;color:var(--gold)}
+#status[data-level="2"]{color:#60e9a1}
+#status[data-level="0"]{color:#ff887d}
+#status[data-level="1"]{color:#ffd062}
+#controls{gap:20px}
+#controls input{width:82px;background:#262626;color:#fff1df;font:bold 16px Arial;border:1px solid #615444;padding:10px 6px;border-radius:5px;text-align:center}
+#controls input:invalid{border-color:#f75a45}
+#shoot{width:32%}
+#pending{color:#ffd487}
+#timer{top:10px;right:10px;font:600 22px Georgia;background:#151515bf;border-radius:6px;padding:6px 12px}
+#rect.locked{pointer-events:none}
+#rect.locked i{display:none}
+#message{min-height:21px;line-height:1.5}
+#review{flex-wrap:wrap}
+@media(max-width:1180px){
+ #controls,#review{gap:5px}
+ #controls input{width:68px}
+ #review button{padding:8px}
+ #tracking{gap:9px}
+ #shoot{font-size:15px}
+ #message{font-size:13px}
+}

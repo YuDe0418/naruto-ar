@@ -1,0 +1,15 @@
+dataset/
+datasets/
+runs/
+weights/
+*.pt
+*.onnx
+__pycache__/
+*.py[cod]
+.venv/
+.env
+.env.*
+!.env.example
+.vscode/
+.DS_Store
+Thumbs.db
