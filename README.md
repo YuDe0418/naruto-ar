@@ -27,7 +27,7 @@ python main.py
 | [tools/collector](tools/collector) | 手勢採集工具、完整操作說明與版本升級方式 |
 | [ui/tracking.js](tools/collector/ui/tracking.js) | MediaPipe 雙手骨架及合併框計算 |
 | [ui/mp](tools/collector/ui/mp/NOTICE.txt) | 離線模型、WebAssembly 執行環境與來源 |
-| [開發進度](docs/roadmap.md) | 版本規劃、操作模式與辨識測試重點 |
+| [開發進度](ROADMAP.md) | 版本規劃、操作模式與辨識測試重點 |
 
 ## 資料管理
 
@@ -38,3 +38,9 @@ python main.py
 ## 檢查工具
 
 在 `tools/collector` 內執行 `python -m unittest -v` 驗證資料標註。若已安裝 Node.js，可另執行 `node test_tracking.js` 檢查框線計算。一般拍攝不需要 Node.js。
+
+## 工作交接
+
+在 Work 討論需求，在 Windows 上使用 Codex CLI 開發。首次接手請先讀 [協作規則](AGENTS.md) 和 [交接指南](HANDOFF.md)。
+
+[專案規格](PROJECT.md) · [開發進度](ROADMAP.md) · [變更紀錄](CHANGELOG.md)
