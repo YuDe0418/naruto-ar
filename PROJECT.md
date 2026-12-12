@@ -7,11 +7,11 @@
 | 模組 | 責任 | 現況 |
 | --- | --- | --- |
 | [Collector](tools/collector/README.md) | 使用者選類別，MediaPipe 提供骨架與兩手合併框，人工檢查後寫入 YOLO 標註 | v0.1.2 可執行 |
-| Trainer | 檢查資料分組、訓練偵測模型、保存最佳權重與評估結果 | 規劃中 |
-| Detector | 從整幅攝影機畫面輸出結印位置、類別與信心分數 | 規劃中 |
+| [Trainer](tools/trainer/README.md) | 檢查資料分組、訓練偵測模型、保存最佳權重與評估結果 | v0.1.2，待正式訓練 |
+| [Detector](tools/detector/README.md) | 從整幅攝影機畫面輸出結印位置、類別與信心分數 | v0.1.2，待實機測試 |
 | NarutoAR 主程式 | 過濾不穩定輸入、匹配結印順序、追蹤施放位置及合成特效 | 規劃中 |
 
-採用 Python 原始碼交付。Collector 是 Python 本機服務搭配瀏覽器端 MediaPipe。YOLO11n、OpenCV、手掌與臉部追蹤、人物分割為後續技術候選。模型版本、訓練參數和效能尚未定案。
+採用 Python 原始碼交付。Collector 是 Python 本機服務搭配瀏覽器端 MediaPipe。Trainer 使用 Python 本機服務與瀏覽器介面，預設 YOLO11n，可切換 YOLO11s。Detector 採用 OpenCV 與快捷鍵。兩者共用 core 的類別契約。正式訓練參數與辨識效能待實測，手掌與臉部追蹤、人物分割仍為主程式候選技術。
 
 ## 資料契約
 

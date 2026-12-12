@@ -1,0 +1,30 @@
+*{box-sizing:border-box} [hidden],canvas:empty[hidden]{display:none}
+:root{color-scheme:dark;--gold:#daba80;--paper:#f2e5ca;--line:#423e39}
+body{margin:0;background:#151618;color:var(--paper);font:15px/1.6 "Microsoft JhengHei",sans-serif}
+header,section,.row,#env,#metrics{display:flex;align-items:center;gap:12px}
+header{justify-content:space-between;border-bottom:1px solid var(--line);padding:16px 5%;font:bold 23px Georgia,serif}
+b{display:inline-block;padding:5px 9px;background:#b43421;color:white;transform:rotate(-5deg)}
+main{width:min(1240px,92%);margin:auto auto 60px}
+small,#connection,em,#state{color:var(--gold);font:14px monospace;letter-spacing:1px}
+em{border-bottom:2px solid #bb4534;padding-bottom:4px;margin-right:6px}
+#env,#metrics{flex-wrap:wrap;margin:18px 0;font:14px/1.6 Consolas,monospace}
+#env span,#metrics span{padding:4px 10px;background:#292929;border-radius:4px}
+#msg:not(:empty){position:sticky;top:8px;background:var(--paper);color:#782e1f;padding:10px;z-index:1}
+main>.grid{align-items:stretch}
+#params{overflow-wrap:anywhere}
+.grid,.fields{display:grid;grid-template-columns:1.2fr 1fr;gap:16px;align-items:start}
+.fields{grid-template-columns:1fr 1fr;margin-top:14px}
+section{display:block;min-width:0;background:#202123;border:1px solid var(--line);border-radius:7px;padding:22px;margin-top:16px;overflow:auto}
+h2{font: bold 21px PMingLiU,serif;margin:0 0 20px}
+p,label{color:#c1bab0;font-size:14px}
+button,select,input{font:inherit;color:var(--paper);background:#151618;border:1px solid #514c45;border-radius:4px;padding:9px;min-width:0;accent-color:#c45139}
+.fields input,.fields select,canvas,img,progress{display:block;width:100%}
+canvas,img{margin-top:12px} img{cursor:zoom-in} img:active{position:fixed;inset:0;object-fit:contain;height:100vh;background:#141414;margin:0}
+.row input,.row select,.primary{flex:1}
+button{cursor:pointer;background:#303030;padding:8px 14px}
+button:hover{border-color:var(--gold)}button:disabled{opacity:.45;cursor:default}.primary{background:#ad3828;color:white}
+pre{background:#141414;max-height:160px;overflow:auto;padding:10px;white-space:pre-wrap;color:#e7ceac}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;border-bottom:1px solid var(--line);padding:5px;color:var(--gold)}
+td{color:var(--paper)}meter{width:60px;margin-right:6px}
+@media(max-width:900px){.grid{grid-template-columns:1fr}.row{flex-wrap:wrap}header small{display:none}section{padding:14px}meter{width:32px}}

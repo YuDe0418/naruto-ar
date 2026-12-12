@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NarutoAR · Trainer</title><link rel="stylesheet" href="/style.css">
+<header><div><b>練</b> NarutoAR <small>TRAINER　/　0.1.2</small></div><span id="connection">正在連線…</span></header>
+<main>
+<div id="env"></div><aside id="msg" role="status"></aside>
+<div class="grid">
+<section><h2><em>01</em> 資料集</h2>
+<div class="row"><input id="root" aria-label="資料集路徑" placeholder="貼上包含 data.yaml 的資料夾路徑"><button id="audit">檢查資料</button></div>
+<p id="hint">先用 Collector 拍攝，再檢查照片與標註。也可以貼上其他資料夾路徑。</p>
+<div id="distribution"></div><pre id="issues" hidden></pre>
+<div id="preview" hidden><div class="row"><button id="prev">‹</button><select id="sample" aria-label="照片"></select><button id="next">›</button></div>
+<img id="photo" alt="標註預覽"></div>
+</section>
+<section><h2><em>02</em> 訓練設定</h2>
+<form id="config"><div class="fields">
+<label>模型<select name="model"><option>yolo11n</option><option>yolo11s</option></select></label>
+<label>裝置<select name="device"><option value="0">GPU 0</option><option value="cpu">CPU</option></select></label>
+<label>輪數 Epochs<input name="epochs" type="number" value="100" min="1" max="2000" required></label>
+<label>批次 Batch<input name="batch" type="number" value="4" min="1" max="128" required></label>
+<label>尺寸 Image size<input name="imgsz" type="number" value="640" min="64" max="1536" step="32" required></label>
+<label>早停 Patience<input name="patience" type="number" value="20" min="0" max="500" required></label>
+<label>資料載入 Workers<input name="workers" type="number" value="2" min="0" max="16" required></label>
+<label>隨機種子 Seed<input name="seed" type="number" value="42" min="0" max="2147483647" required></label>
+</div>
+<p><label><input name="pretrained" type="checkbox" checked> 預訓練權重</label>　<label><input name="amp" type="checkbox" checked> GPU 混合精度</label></p>
+<p>每次建立獨立的 train、val 副本。預訓練與 AMP 首次使用可能下載權重。水平翻轉已關閉。</p>
+<div class="row"><button type="reset">還原預設</button><button class="primary" id="start" disabled>開始訓練</button></div>
+</form></section></div>
+<section><h2><em>03</em> 訓練監控 <span id="state">待命</span></h2>
+<div class="row"><select id="run" aria-label="檢視訓練"></select><button id="resume" disabled>續訓</button><button id="stop" disabled>安全停止</button></div>
+<p id="params"></p><p id="progress">尚無訓練紀錄</p><progress id="bar" max="100" value="0"></progress>
+<div id="metrics"></div><div class="grid"><canvas id="loss" width="600" height="210"></canvas><canvas id="scores" width="600" height="210"></canvas></div>
+<pre id="log" hidden></pre><div id="ap"></div><div id="plots" class="grid"></div></section>
+<section><h2><em>04</em> 歷史比較 <small>最佳權重 · 驗證集</small></h2><div id="history">尚無模型</div></section>
+</main><script src="/app.js"></script></html>

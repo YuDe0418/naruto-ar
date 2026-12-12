@@ -1,6 +1,9 @@
 dataset/
 datasets/
 runs/
+reports/
+.local/
+*.cache
 weights/
 *.pt
 *.onnx
