@@ -12,6 +12,12 @@ em{border-bottom:2px solid #bb4534;padding-bottom:4px;margin-right:6px}
 #msg:not(:empty){position:sticky;top:8px;background:var(--paper);color:#782e1f;padding:10px;z-index:1}
 main>.grid{align-items:stretch}
 #params{overflow-wrap:anywhere}
+.colab{background:#18191b;border-left:3px solid var(--gold);padding:16px;margin:20px 0}
+.colab h3{margin:0;font-size:17px}
+.colab small{margin-left:10px}
+#export{color:var(--gold)}
+#exportResult{display:block;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
+#exportResult:not(:empty){margin-top:12px}
 .grid,.fields{display:grid;grid-template-columns:1.2fr 1fr;gap:16px;align-items:start}
 .fields{grid-template-columns:1fr 1fr;margin-top:14px}
 section{display:block;min-width:0;background:#202123;border:1px solid var(--line);border-radius:7px;padding:22px;margin-top:16px;overflow:auto}

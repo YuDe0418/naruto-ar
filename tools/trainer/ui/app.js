@@ -25,16 +25,35 @@ function table(id, headers, rows) {
 function buttons(){
   $('start').disabled=busy||!!active||!report||!!report.errors.length;
   $('audit').disabled=busy;
+  $('export').disabled=busy||!!active;
   $('stop').disabled=!active||busy||active!==$('run').value;
 }
 function reset(){
   report=null;
+  $('exportResult').textContent='';
   $('preview').hidden=$('issues').hidden=true;
   $('distribution').replaceChildren();
   $('hint').textContent='請檢查目前的資料夾。';
   buttons();
 }
 $('root').oninput=reset;
+$('export').onclick=async()=>{
+  busy=true; buttons(); message('');
+  $('root').disabled=true;
+  const out=$('exportResult');
+  out.textContent='重新核對圖片與標註，正在建立 ZIP…';
+  try{
+    const data=await api('export',{root:$('root').value});
+    out.textContent=[
+      '已匯出 '+data.train+' 張訓練圖、'+data.val+' 張驗證圖',
+      ...data.warnings.map(w=>'警告　'+w),
+      data.path,
+      'SHA-256  '+data.sha256,
+      '將 ZIP 放入私人雲端硬碟 NarutoAR 資料夾，再於 Colab 開啟 tools/colab/NarutoAR_Trainer.ipynb。'
+    ].join('\n');
+  }catch(e){out.textContent='匯出失敗，請按「檢查資料」查看詳情。';fail(e)}
+  finally{busy=false;$('root').disabled=false;buttons()}
+};
 $('audit').onclick=async()=>{
   busy=true; reset(); message('');
   $('hint').textContent='正在檢查影像、標註和跨組重複…';

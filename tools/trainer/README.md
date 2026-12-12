@@ -1,4 +1,4 @@
-# NarutoAR Trainer v0.1.2
+# NarutoAR Trainer v0.1.3
 
 在倉庫根目錄使用 PowerShell。首次安裝請見[根目錄說明](../../README.md)。已有 .venv 時直接執行
 
@@ -7,6 +7,10 @@
 ```
 
 服務只監聽 127.0.0.1，預設連接埠 8766。可加 `--port 0` 自動挑選空埠，或加 `--no-browser` 自己開啟終端機顯示的網址。
+
+## 匯出給 Colab
+
+按「匯出 Colab 資料集 ZIP」可直接重新檢查並封裝 train、val，保留 test 於本機。結果會顯示 ZIP 位置、SHA-256、照片數及警告。請勿在匯出期間修改資料。資料夾 exports/ 內含私人照片，已由 Git 忽略。後續操作見 [Colab Trainer 指南](../colab/README.md)。
 
 ## 從拍攝到訓練
 

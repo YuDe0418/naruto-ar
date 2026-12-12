@@ -1,6 +1,7 @@
-"""Render the fixed-size information panel independently of webcam resolution."""
+"""Draw once at the native pixel dimensions of the HighGUI client area."""
 
 from functools import lru_cache
+from pathlib import Path
 
 import cv2
 import numpy as np
@@ -27,7 +28,7 @@ def font(size):
 
 
 @lru_cache
-def reference(label):
+def reference(label, limit=235):
     if label == 12:
         image = Image.open(ASSETS / "cross.png").convert("RGB")
     else:
@@ -37,79 +38,167 @@ def reference(label):
         y = [(335, 336, 336), (591, 592, 592), (848, 849, 849), (1101, 1102, 1102)][row][col]
         with Image.open(ASSETS / "seals.jpeg") as sheet:
             image = sheet.crop((x, y, x + 212, y + 235)).convert("RGB")
-    image.thumbnail((140, 138))
-    return image
+    ratio = limit / max(image.size)
+    return image.resize(tuple(round(d * ratio) for d in image.size), Image.Resampling.LANCZOS)
 
 
-def render(frame, det, stable, guide, stats, cfg, note, now):
+def fitted_font(text, size, width):
+    face = font(max(1, size))
+    length = face.getlength(text)
+    if length > width:
+        face = font(max(1, int(size * width / length)))
+    return face
+
+
+@lru_cache(maxsize=6)
+def shortcuts(width, height):
+    image = Image.new("RGB", (width, height), "#191a1c")
+    draw = ImageDraw.Draw(image)
+    text = "F1 資訊    B 框線    M 鏡像    G 引導    Space 開始    F11 全螢幕    Esc 離開"
+    draw.text(
+        (width // 2, height // 2),
+        text,
+        font=fitted_font(text, round(height * 0.35), width * 0.95),
+        fill=GOLD,
+        anchor="mm",
+    )
+    return cv2.cvtColor(np.asarray(image), cv2.COLOR_RGB2BGR)
+
+
+def draw_camera(canvas, frame, det, cfg, unit):
     h, w = frame.shape[:2]
-    scale = min(960 / w, 640 / h)
-    view = cv2.resize(frame, (round(w * scale), round(h * scale)))
+    height, width = canvas.shape[:2]
+    scale = min(width / w, height / h)
+    vw, vh = max(1, round(w * scale)), max(1, round(h * scale))
+    left, top = (width - vw) // 2, (height - vh) // 2
+    view = canvas[top : top + vh, left : left + vw]
+    if (vw, vh) == (w, h):
+        view[:] = frame
+    else:
+        method = cv2.INTER_AREA if scale < 1 else cv2.INTER_CUBIC
+        cv2.resize(frame, (vw, vh), dst=view, interpolation=method)
     if cfg["mirror"]:
-        view = cv2.flip(view, 1)
+        cv2.flip(view, 1, dst=view)
     if det and cfg["boxes"]:
         x, y, r, b = det.box
         if cfg["mirror"]:
             x, r = w - r, w - x
-        xy = tuple(round(v * scale) for v in (x, y, r, b))
-        cv2.rectangle(view, xy[:2], xy[2:], (170, 218, 113), 2)
+        x, r = round(x * vw / w), round(r * vw / w)
+        y, b = round(y * vh / h), round(b * vh / h)
+        color = (176, 216, 115)
+        cv2.rectangle(view, (x, y), (r, b), color, max(2, round(2 * unit)), cv2.LINE_AA)
+        text = f"{LABELS[det.label].split()[-1]}  {det.confidence:.1%}"
+        face = cv2.FONT_HERSHEY_SIMPLEX
+        size, stroke = 0.62 * unit, max(1, round(1.5 * unit))
+        (tw, th), baseline = cv2.getTextSize(text, face, size, stroke)
+        pad = max(3, round(5 * unit))
+        tx = max(0, min(x, vw - tw - 2 * pad))
+        ty = max(0, y - th - baseline - 2 * pad)
+        cv2.rectangle(view, (tx, ty), (tx + tw + 2 * pad, ty + th + baseline + 2 * pad), color, -1)
         cv2.putText(
-            view,
-            f"{LABELS[det.label].split()[-1]} {det.confidence:.1%}",
-            (xy[0], max(22, xy[1] - 6)),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.68,
-            (170, 218, 113),
-            2,
+            view, text, (tx + pad, ty + th + pad), face, size, (20, 20, 20), stroke, cv2.LINE_AA
         )
-    panel = Image.new("RGB", (360, 700), "#212225")
+
+
+def render(frame, det, stable, guide, stats, cfg, note, now, viewport=(1280, 720)):
+    width, height = viewport
+    unit = min(width / 1200, height / 700)
+
+    def px(n):
+        return round(n * unit)
+
+    panel_w = px(330)
+    video_w = width - panel_w
+    bar_h = px(48)
+    out = np.full((height, width, 3), 20, dtype=np.uint8)
+    draw_camera(out[:-bar_h, :video_w], frame, det, cfg, unit)
+    out[-bar_h:, :video_w] = shortcuts(video_w, bar_h)
+    panel = Image.new("RGB", (panel_w, height), "#212225")
     draw = ImageDraw.Draw(panel)
+    margin = px(17)
+    end = panel_w - margin
 
     def line(y, value, color=PAPER, size=17):
-        draw.text((18, y), value, font=font(size), fill=color)
+        draw.text(
+            (margin, px(y)),
+            value,
+            font=fitted_font(value, px(size), end - margin),
+            fill=color,
+            anchor="lt",
+        )
 
-    line(14, "NarutoAR   /   DETECTOR   0.1.2", GOLD)
-    line(46, cfg["model"].replace("\\", "/")[-40:], MUTED, 13)
-    line(74, "原始辨識", MUTED)
-    line(100, f"{LABELS[det.label]}   {det.confidence:.1%}" if det else "無結印", PAPER, 23)
+    def rule(y):
+        draw.line((margin, px(y), end, px(y)), fill="#514942", width=max(1, px(1)))
+
+    line(18, "NarutoAR   /   DETECTOR   0.1.3", GOLD)
+    model = Path(cfg["model"])
+    source = model.parent.parent.name if model.parent.name == "weights" else ""
+    line(45, f"{source}  /  {model.name}" if source else model.name, MUTED, 13)
+    rule(72)
+    line(88, "原始辨識", MUTED, 15)
+    line(115, f"{LABELS[det.label]}   {det.confidence:.1%}" if det else "無結印", PAPER, 25)
     line(
-        143, "穩定辨識   " + (LABELS[stable.stable] if stable.stable is not None else "—"), JADE, 20
+        158, "穩定辨識   " + (LABELS[stable.stable] if stable.stable is not None else "—"), JADE, 19
     )
-    draw.rectangle((18, 181, 338, 185), fill="#4b4946")
+    draw.rectangle((margin, px(189), end, px(193)), fill="#4b4946")
     if stable.label is not None:
-        draw.rectangle((18, 181, 18 + 320 * min(1, stable.elapsed / 0.4), 185), fill=JADE)
+        extent = round((end - margin) * min(1, stable.elapsed / stable.hold))
+        draw.rectangle((margin, px(189), margin + extent, px(193)), fill=JADE)
     line(
-        196, f"停留 {stable.elapsed if det else 0:.2f} s   /   0.40 s     計入 {stats['events']} 次"
+        206,
+        f"停留 {stable.elapsed if det else 0:.2f} / {stable.hold:.2f} s     計入 {stats['events']} 次",
+        PAPER,
+        16,
     )
-    line(230, f"Conf {cfg['conf']:.2f}    IoU {cfg['iou']:.2f}    {cfg['size']} px", GOLD)
-    line(262, f"畫面 {stats['fps']:.1f} FPS     {'GPU 0' if cfg['device'] == '0' else 'CPU'}", JADE)
+    line(234, f"Conf {cfg['conf']:.2f}    IoU {cfg['iou']:.2f}    推論 {cfg['size']} px", GOLD, 16)
+    h, w = frame.shape[:2]
+    line(264, f"鏡頭 {w} × {h}    畫面 {stats['fps']:.1f} FPS", JADE, 17)
     if cfg["debug"]:
-        line(290, f"鏡頭 {stats['camera']:.1f} FPS   推論 {stats['infer']:.1f} FPS", MUTED, 15)
+        line(292, f"鏡頭 {stats['camera']:.1f} FPS   推論 {stats['infer']:.1f} FPS", MUTED, 15)
         line(316, "前處理 / 推論 / 後處理  (ms)", MUTED, 15)
         line(340, "   /   ".join(f"{v:.2f}" for v in stats["times"]))
-        line(366, f"顯存保留 {stats['memory']} MiB", MUTED, 15)
-    draw.line((18, 404, 338, 404), fill="#514942")
+        device = "GPU 0" if cfg["device"] == "0" else "CPU"
+        line(366, f"{device}     顯存保留 {stats['memory']} MiB", MUTED, 15)
+    section = 397 if cfg["debug"] else 296
+    rule(section)
+    bottom = height / unit
     if guide and not guide.done:
         target = guide.target
-        line(418, f"引導測試   {len(guide.rows) + 1} / {len(guide.plan)}", GOLD)
-        line(448, TARGETS[target], PAPER, 21)
-        if target < 13:
-            panel.paste(reference(target), (18, 490))
-        else:
-            line(500, "保持自然，請勿結印" if target == 13 else "連續換手勢，避免停留 0.4 秒")
         line(
-            636,
+            section + 16,
+            f"引導 {len(guide.rows) + 1} / {len(guide.plan)}     {TARGETS[target]}",
+            GOLD,
+            20,
+        )
+        if target < 13:
+            start = px(section + 52)
+            space = px(bottom - 78) - start
+            ref = reference(target, min(space, end - margin))
+            panel.paste(ref, ((panel_w - ref.width) // 2, start + (space - ref.height) // 2))
+        else:
+            line(
+                section + 100,
+                "保持自然，請勿結印" if target == 13 else "連續換手勢，避免停留 0.4 秒",
+            )
+        line(
+            bottom - 64,
             "空白鍵開始本次測試"
             if guide.start is None
             else f"剩餘 {max(0, guide.timeout - now + guide.start):.1f} 秒",
             JADE,
+            18,
         )
     elif guide:
-        line(426, f"完成   {sum(r['success'] for r in guide.rows)} / {len(guide.rows)}", JADE, 23)
-        line(474, "報告已儲存至 reports/")
-        line(514, "按 G 返回自由辨識")
+        line(
+            section + 30,
+            f"完成   {sum(r['success'] for r in guide.rows)} / {len(guide.rows)}",
+            JADE,
+            23,
+        )
+        line(section + 77, "報告已儲存至 reports/")
+        line(section + 120, "按 G 返回自由辨識")
     else:
-        line(422, "自由辨識　/　G 引導測試", GOLD)
+        line(section + 21, "自由辨識　/　G 引導測試", GOLD, 19)
         for i, text in enumerate(
             [
                 "＋ / －   信心門檻",
@@ -119,20 +208,7 @@ def render(frame, det, stable, guide, stats, cfg, note, now):
                 "R           重設穩定判斷",
             ]
         ):
-            line(465 + i * 32, text)
-    line(668, note[:35], GOLD, 14)
-    out = np.full((700, 1320, 3), 20, dtype=np.uint8)
-    top, left = (640 - view.shape[0]) // 2, (960 - view.shape[1]) // 2
-    out[top : top + view.shape[0], left : left + view.shape[1]] = view
-    out[:, 960:] = cv2.cvtColor(np.asarray(panel), cv2.COLOR_RGB2BGR)
-    cv2.putText(
-        out,
-        "F1/D Info   B Box   M Mirror   G Guide   SPACE Start   ESC Exit",
-        (22, 676),
-        cv2.FONT_HERSHEY_SIMPLEX,
-        0.69,
-        (152, 190, 221),
-        1,
-        cv2.LINE_AA,
-    )
+            line(section + 66 + i * 36, text)
+    line(bottom - 30, note[:35], GOLD, 14)
+    out[:, video_w:] = cv2.cvtColor(np.asarray(panel), cv2.COLOR_RGB2BGR)
     return out

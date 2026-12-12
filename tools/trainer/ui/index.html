@@ -1,13 +1,19 @@
 <!doctype html>
 <html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>NarutoAR · Trainer</title><link rel="stylesheet" href="/style.css">
-<header><div><b>練</b> NarutoAR <small>TRAINER　/　0.1.2</small></div><span id="connection">正在連線…</span></header>
+<header><div><b>練</b> NarutoAR <small>TRAINER　/　0.1.3</small></div><span id="connection">正在連線…</span></header>
 <main>
 <div id="env"></div><aside id="msg" role="status"></aside>
 <div class="grid">
 <section><h2><em>01</em> 資料集</h2>
 <div class="row"><input id="root" aria-label="資料集路徑" placeholder="貼上包含 data.yaml 的資料夾路徑"><button id="audit">檢查資料</button></div>
 <p id="hint">先用 Collector 拍攝，再檢查照片與標註。也可以貼上其他資料夾路徑。</p>
+<div class="colab">
+<h3>Colab 訓練 <small>YOLO11n ＋ YOLO11s</small></h3>
+<p>檢查資料後將 train 和 val 存入本機 exports 資料夾。ZIP 含私人照片，不含 test 和權重，不會自動上傳。</p>
+<button id="export" disabled>匯出 Colab 資料集 ZIP</button>
+<output id="exportResult" role="status"></output>
+</div>
 <div id="distribution"></div><pre id="issues" hidden></pre>
 <div id="preview" hidden><div class="row"><button id="prev">‹</button><select id="sample" aria-label="照片"></select><button id="next">›</button></div>
 <img id="photo" alt="標註預覽"></div>

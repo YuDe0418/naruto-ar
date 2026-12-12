@@ -2,7 +2,21 @@
 
 影像處理期末專題｜用筆電鏡頭辨識雙手結印，依照結印順序觸發即時 AR 特效。
 
-目前可用 [Collector v0.1.2](tools/collector/README.md) 拍攝、[Trainer v0.1.2](tools/trainer/README.md) 訓練模型與 [Detector v0.1.2](tools/detector/README.md) 測試辨識。AR 主程式與忍術施放尚未實作。Collector 視窗仍沿用早期名稱 Shinobi Vision。
+目前可用 [Collector v0.1.2](tools/collector/README.md) 拍攝、[Trainer v0.1.3](tools/trainer/README.md) 訓練模型與 [Detector v0.1.3](tools/detector/README.md) 測試辨識。[NarutoAR v1.0.0 主程式](ar/README.md) 支援六種結印忍術、掌心向上施放螺旋丸，以及閉單眼施放無限月讀。Collector 視窗仍沿用早期名稱 Shinobi Vision。
+
+## 直接玩八種忍術
+
+Windows 安裝 64 位元 Python 3.12 後，雙擊根目錄的 **start-ar.bat**。第一次執行會建立專用的 `.ar-venv`，需連網下載套件及三個 MediaPipe 模型。已準備好的電腦可離線啟動。在 PowerShell 也可執行
+
+```powershell
+.\start-ar.bat
+```
+
+預設為 **1 自由模式**，等左上角顯示 CUDA 或 CPU，做十字印 0.4 秒即可試影分身。按 **2 引導模式** 選「通靈之術」，照右側參考圖依序做亥、戌、酉、申、未。召喚後雪豹或山鴞會變成隨頭部轉向、眨眼與張嘴的頭套。空白鍵解除或重置，Esc 離開。
+
+**3 展示模式** 可用滑鼠直接施放前七招。缺少模型的電腦可用 `.\start-ar.bat --mode demo`。自由和引導的結印辨識另需既有 Detector 的 `.venv` 與本機 Colab 權重，兩者不隨 Git 傳送。安裝、操作與測試詳見[主程式說明](ar/README.md)。
+
+只想試聽或更換聲音，雙擊 **audio-ar.bat**。管理器能逐招匯入、試聽和還原，無須啟用鏡頭。匯入的素材留在本機。新下載的專案會使用隨附的日語合成語音和合成音效，詳見[原音匯入與播放時機](ar/README.md#試聽和更換音訊)。
 
 ## 在 Windows 開始拍攝
 
@@ -42,6 +56,10 @@ python -m venv .venv
 ```powershell
 .\.venv\Scripts\python.exe -X utf8 tools/detector/main.py
 ```
+
+## 使用 Colab 訓練
+
+在 Trainer 按「匯出 Colab 資料集 ZIP」，再依 [Colab 訓練指南](tools/colab/README.md) 操作。獨立的 [Colab Trainer v0.1.0](tools/colab/NarutoAR_Trainer.ipynb) 支援雲端硬碟快照、YOLO11n / YOLO11s 比較及權重下載。資料不會自動上傳。
 
 ## 專案導覽
 

@@ -1,4 +1,4 @@
-# NarutoAR Detector v0.1.2
+# NarutoAR Detector v0.1.3
 
 從倉庫根目錄啟動，僅選擇自己訓練或信任的本機 .pt。取消選擇會直接結束。模型必須是偵測模型，且類別與 Collector 0–12 完全相符。通過檢查後才開啟攝影機，請先關閉其他佔用鏡頭的程式。
 
@@ -6,10 +6,13 @@
 .\.venv\Scripts\python.exe -X utf8 tools/detector/main.py
 ```
 
-可用 `--model '完整路徑\best.pt'` 跳過選檔。預設為 `--camera 0 --device 0 --size 640 --conf 0.60 --iou 0.50 --repeats 1 --timeout 4`。沒有 CUDA 時請用 `--device cpu`。鏡頭要求 1280 × 720，實際尺寸由裝置決定。
+可用 `--model '完整路徑\best.pt'` 跳過選檔。預設為 `--camera 0 --device 0 --size 640 --conf 0.60 --iou 0.50 --repeats 1 --timeout 4`。沒有 CUDA 時請用 `--device cpu`。優先請求 1920 × 1080，驅動回報不足時再請求 1280 × 720。面板「鏡頭」顯示實際讀取的影格尺寸，取決於硬體與驅動。「推論」顯示 YOLO 輸入尺寸，兩者獨立調整。
+
+Windows 預設最大化。攝影機畫面等比例顯示，可能留黑邊。引導時隱藏效能資訊可讓參考圖使用更大的空間，原始畫質仍受 Collector 參考圖限制。
 
 | 操作 | 功能 |
 | --- | --- |
+| F11 或 F | 切換全螢幕，返回時最大化 |
 | F1 或 D | 切換效能資訊 |
 | B、M | 切換框線、鏡像顯示。模型固定看原始方向 |
 | +、- | 每次調整信心門檻 0.05 |

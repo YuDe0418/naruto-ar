@@ -2,6 +2,10 @@ dataset/
 datasets/
 runs/
 reports/
+exports/
+narutoar_*.zip
+NarutoAR-SFX.zip
+.ipynb_checkpoints/
 .local/
 *.cache
 weights/
@@ -10,6 +14,7 @@ weights/
 __pycache__/
 *.py[cod]
 .venv/
+.ar-venv/
 .env
 .env.*
 !.env.example

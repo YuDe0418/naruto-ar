@@ -1,4 +1,4 @@
-"""Local-only Trainer v0.1.2."""
+"""Local-only Trainer v0.1.3."""
 
 import argparse
 import json
@@ -16,6 +16,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from core import LABELS, ROOT, RUNS
 from tools.trainer.dataset import audit, preview
+from tools.trainer.export import export_colab
 from tools.trainer.training import curves, environment, read, settings, write
 
 HERE = Path(__file__).resolve().parent
@@ -109,6 +110,8 @@ class Jobs:
             return {}
         if active:
             raise ValueError("已有訓練執行中")
+        if action == "/export":
+            return export_colab(Path(body["root"].strip().strip('"') or DEFAULT))
         if action == "/start":
             if not self.report or self.report["errors"] or body["root"] != self.report["root"]:
                 raise ValueError("請先完成資料集檢查")
@@ -195,7 +198,7 @@ if __name__ == "__main__":
     with ThreadingHTTPServer(("127.0.0.1", args.port), Handler) as server:
         server.jobs = Jobs()
         url = f"http://127.0.0.1:{server.server_port}/"
-        print("NarutoAR Trainer v0.1.2", url, flush=True)
+        print("NarutoAR Trainer v0.1.3", url, flush=True)
         if not args.no_browser:
             webbrowser.open(url)
         try:

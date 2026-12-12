@@ -1,6 +1,8 @@
-"""NarutoAR Detector v0.1.2. Only opens the camera after validating local weights."""
+"""NarutoAR Detector v0.1.3. Only opens the camera after validating local weights."""
 
 import argparse
+import ctypes
+import os
 import sys
 import threading
 from pathlib import Path
@@ -13,6 +15,43 @@ from tools.detector.display import render
 from tools.detector.guided import Guide
 
 import cv2
+
+
+def enable_dpi():
+    """Request physical pixels before either Tk or HighGUI creates a window."""
+    if sys.platform == "win32":
+        user = ctypes.windll.user32
+        if hasattr(user, "SetProcessDpiAwarenessContext"):
+            user.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))  # per-monitor V2
+        else:
+            user.SetProcessDPIAware()
+
+
+def maximize(title):
+    if sys.platform != "win32":
+        return
+    from ctypes import wintypes
+
+    user = ctypes.windll.user32
+    user.FindWindowW.restype = wintypes.HWND
+    hwnd = user.FindWindowW(None, title)
+    if hwnd:
+        pid = wintypes.DWORD()
+        user.GetWindowThreadProcessId(wintypes.HWND(hwnd), ctypes.byref(pid))
+        if pid.value == os.getpid():
+            user.ShowWindow(wintypes.HWND(hwnd), 3)  # SW_MAXIMIZE
+
+
+def configure_capture(cap):
+    # Some drivers accept arbitrary requests but silently return VGA.
+    for width, height in [(1920, 1080), (1280, 720)]:
+        cap.set(cv2.CAP_PROP_FRAME_WIDTH, width)
+        cap.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
+        if (
+            cap.get(cv2.CAP_PROP_FRAME_WIDTH) >= width
+            and cap.get(cv2.CAP_PROP_FRAME_HEIGHT) >= height
+        ):
+            break
 
 
 def choose():
@@ -40,8 +79,7 @@ class Camera:
         if not self.cap.isOpened():
             self.cap.release()
             raise RuntimeError("無法開啟攝影機，請確認權限、編號並關閉 Collector")
-        self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
-        self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
+        configure_capture(self.cap)
         self.closed = False
         self.ready = threading.Condition()
         self.latest = None
@@ -94,13 +132,16 @@ def run(args, model):
         debug=True,
         mirror=True,
     )
-    title = "NarutoAR - Detector 0.1.2"
+    title = "NarutoAR - Detector 0.1.3"
+    fullscreen = False
+    viewport = (1280, 720)
     note, guide, stable = "", None, Stabilizer()
     stats = dict(events=0, fps=0.0, memory=0)
     camera = Camera(args.camera)
     try:
-        cv2.namedWindow(title, cv2.WINDOW_NORMAL)
-        cv2.resizeWindow(title, 1188, 630)
+        cv2.namedWindow(title, cv2.WINDOW_NORMAL | cv2.WINDOW_FREERATIO)
+        cv2.resizeWindow(title, *viewport)
+        maximize(title)
         tick, count = monotonic(), 0
         while True:
             frame, now, stats["camera"] = camera.read()
@@ -129,14 +170,23 @@ def run(args, model):
                 stats["fps"], tick, count = count / elapsed, monotonic(), 0
                 if cfg["device"] == "0":
                     stats["memory"] = round(torch.cuda.memory_reserved() / 2**20)
-            cv2.imshow(title, render(frame, det, stable, guide, stats, cfg, note, now))
+            rect = cv2.getWindowImageRect(title)
+            if len(rect) == 4 and rect[2] >= 320 and rect[3] >= 240:
+                viewport = rect[2:]
+            cv2.imshow(title, render(frame, det, stable, guide, stats, cfg, note, now, viewport))
             key = cv2.waitKeyEx(1)
             if key == 27 or cv2.getWindowProperty(title, cv2.WND_PROP_VISIBLE) < 1:
                 break
             if key < 0:
                 continue
             char = chr(key).lower() if key < 128 else ""
-            if key == 0x700000 or char == "d":
+            if key == 0x7A0000 or char == "f":
+                fullscreen = not fullscreen
+                mode = cv2.WINDOW_FULLSCREEN if fullscreen else cv2.WINDOW_NORMAL
+                cv2.setWindowProperty(title, cv2.WND_PROP_FULLSCREEN, mode)
+                if not fullscreen:
+                    maximize(title)
+            elif key == 0x700000 or char == "d":
                 cfg["debug"] = not cfg["debug"]
             elif char == "b":
                 cfg["boxes"] = not cfg["boxes"]
@@ -198,6 +248,7 @@ def main():
         and 1 <= args.timeout <= 60
     ):
         parser.error("門檻 0.05–0.95，次數 1–100，時限 1–60 秒")
+    enable_dpi()
     path = args.model or choose()
     if not path:
         return

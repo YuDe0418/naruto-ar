@@ -6,7 +6,7 @@ import unittest
 from http.client import HTTPConnection
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import numpy as np
 from PIL import Image
@@ -16,6 +16,7 @@ from core.detector import Stabilizer, Detection
 from tools.collector.main import Dataset
 from tools.detector import main as detector
 from tools.detector.guided import Guide
+from tools.detector.display import draw_camera, reference
 from tools.trainer import main as server
 from tools.trainer.dataset import audit, preview, snapshot, annotation
 from tools.trainer.training import settings, curves
@@ -190,6 +191,39 @@ class RecognitionTests(unittest.TestCase):
                 g.update(label, t)
         self.assertFalse(any(r["success"] for r in g.rows))
 
+    def test_camera_resolution_fallback(self):
+        cap = Mock()
+        cap.get.side_effect = [640, 1280, 720]
+        detector.configure_capture(cap)
+        self.assertEqual([c.args[1] for c in cap.set.call_args_list], [1920, 1080, 1280, 720])
+        cap.reset_mock()
+        cap.get.side_effect = [1920, 1080]
+        detector.configure_capture(cap)
+        self.assertEqual(cap.set.call_count, 2)
+
+    def test_camera_pixels_and_overlay(self):
+        frame = np.zeros((180, 320, 3), np.uint8)
+        frame[:, :80] = 255
+        before = frame.copy()
+        cfg = dict(mirror=True, boxes=True)
+        out = np.zeros_like(frame)
+        with patch("tools.detector.display.cv2.resize") as resize:
+            draw_camera(out, frame, None, cfg, 1)
+            resize.assert_not_called()
+        np.testing.assert_array_equal(out, frame[:, ::-1])
+        out = np.zeros((540, 640, 3), np.uint8)
+        draw_camera(out, frame, Detection(0, 0.9, (40, 45, 100, 135)), cfg, 1)
+        # Fit to 640 x 360, mirrored x=440..560, vertically centered at y=90.
+        np.testing.assert_array_equal(out[240, 440], [176, 216, 115])
+        np.testing.assert_array_equal(out[240, 560], [176, 216, 115])
+        np.testing.assert_array_equal(frame, before)
+        self.assertFalse(out[:90].any())
+        self.assertFalse(out[450:].any())
+
+    def test_guide_reference_resolution(self):
+        for i in range(13):
+            self.assertEqual(max(reference(i, 260).size), 260)
+
     def test_mock_window_keys(self):
         model = SimpleNamespace(
             path="demo.pt",
@@ -200,11 +234,17 @@ class RecognitionTests(unittest.TestCase):
             ),
         )
         args = SimpleNamespace(camera=0, conf=0.6, iou=0.5, size=640, repeats=1, timeout=4)
-        keys = [ord(k) for k in "+-[]ibmdgrg"] + [27]
+        keys = [ord(k) for k in "+-[]ibmdgfrg"] + [0x7A0000, 27]
         with patch.object(detector, "Camera") as cam, patch.object(detector, "cv2") as cv:
             cam.return_value.read.return_value = (np.zeros((90, 160, 3), dtype=np.uint8), 0, 30)
+            cv.getWindowImageRect.return_value = (0, 0, 1366, 768)
             cv.waitKeyEx.side_effect = keys
             cv.getWindowProperty.return_value = 1
             detector.run(args, model)
             self.assertEqual(cv.imshow.call_count, len(keys))
+            self.assertEqual(cv.imshow.call_args.args[1].shape, (768, 1366, 3))
+            self.assertEqual(
+                [call.args[-1] for call in cv.setWindowProperty.call_args_list],
+                [cv.WINDOW_FULLSCREEN, cv.WINDOW_NORMAL],
+            )
             cam.return_value.close.assert_called_once()
