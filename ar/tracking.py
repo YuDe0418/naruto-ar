@@ -9,6 +9,7 @@ import cv2
 import numpy as np
 
 from ar.casting import Target
+from core.landmarks import CONFIG, observe
 from ar.models import HAND, FACE, PERSON, MESH
 from ar.face import extract_face
 
@@ -24,10 +25,15 @@ class Result:
     sampled: float = 0.0
     picture: np.ndarray | None = None
     hands: tuple = ()
+    prediction: tuple | None = None
 
 
 def hand(points, side, aspect):
     xyz = np.array([(p.x * aspect, p.y, p.z * aspect) for p in points])
+    return palm_target(xyz, side, aspect)
+
+
+def palm_target(xyz, side, aspect):
     center = xyz[[0, 5, 9, 13, 17]].mean(axis=0)
     width = np.linalg.norm(xyz[5] - xyz[17])
     length = np.linalg.norm(xyz[0] - xyz[9])
@@ -45,7 +51,7 @@ def hand(points, side, aspect):
         center[1],
         np.clip(max(width, length), 0.056, 0.185),
         folded >= 3,
-        (points[0].x, points[0].y),
+        (xyz[0, 0] / aspect, xyz[0, 1]),
         side,
         folded <= 1,
     )
@@ -87,7 +93,10 @@ class Tracker:
             if key == "hand":
                 model = vision.HandLandmarker.create_from_options(
                     vision.HandLandmarkerOptions(
-                        base_options=base, num_hands=2, min_hand_detection_confidence=0.45
+                        base_options=base,
+                        num_hands=2,
+                        min_hand_detection_confidence=CONFIG["detection"],
+                        min_hand_presence_confidence=CONFIG["presence"],
                     )
                 )
             elif key == "eyes":
@@ -182,21 +191,38 @@ class Worker:
         tracker = None
         try:
             while (job := self.requests.get()) is not None:
-                key, frame, generation, sampled = job
+                key, frame, generation, sampled, recognizer = job
                 start = monotonic()
                 try:
                     if tracker is None:
                         tracker = Tracker()
                     hands = ()
-                    if key in ("idle", "palm"):
+                    prediction = None
+                    if key in ("idle", "palm", "seals"):
                         targets, cutout = (
                             tracker.detect("eyes", frame) if key == "idle" else ([], None)
                         )
-                        palms, _ = tracker.detect("hand", frame)
-                        hands = tuple(palms)
+                        if recognizer is not None:
+                            observation = observe(tracker.model("hand"), frame)
+                            prediction = recognizer.predict(observation.xyz)
+                            aspect = frame.shape[1] / frame.shape[0]
+                            hands = tuple(
+                                palm_target(pts, side, aspect)
+                                for pts, side in zip(observation.xyz, observation.sides)
+                            )
+                        elif key != "seals":
+                            palms, _ = tracker.detect("hand", frame)
+                            hands = tuple(palms)
                     else:
                         targets, cutout = tracker.detect(key, frame)
-                    result = Result(generation, targets, cutout, monotonic() - start, hands=hands)
+                    result = Result(
+                        generation,
+                        targets,
+                        cutout,
+                        monotonic() - start,
+                        hands=hands,
+                        prediction=prediction,
+                    )
                 except Exception as exc:
                     result = Result(generation, [], error=str(exc) or type(exc).__name__)
                 result.key = key
@@ -208,9 +234,10 @@ class Worker:
             if tracker:
                 tracker.close()
 
-    def submit(self, key, frame, generation, sampled=None):
+    def submit(self, key, frame, generation, sampled=None, recognizer=None):
         replace_latest(
-            self.requests, (key, frame, generation, monotonic() if sampled is None else sampled)
+            self.requests,
+            (key, frame, generation, monotonic() if sampled is None else sampled, recognizer),
         )
 
     def poll(self):

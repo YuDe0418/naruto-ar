@@ -2,7 +2,7 @@
 
 影像處理期末專題｜用筆電鏡頭辨識雙手結印，依照結印順序觸發即時 AR 特效。
 
-目前可用 [Collector v0.1.2](tools/collector/README.md) 拍攝、[Trainer v0.1.3](tools/trainer/README.md) 訓練模型與 [Detector v0.1.3](tools/detector/README.md) 測試辨識。[NarutoAR v1.0.1 主程式](ar/README.md) 支援六種結印忍術、張開手掌施放螺旋丸，以及閉單眼施放無限月讀。Collector 視窗仍沿用早期名稱 Shinobi Vision。
+[主程式 v1.1.0](ar/README.md) 與[獨立 Detector](tools/landmarks/README.md) 共用 MediaPipe 手部骨架與 CPU 分類器。支援六招結印、張掌螺旋丸與閉單眼無限月讀。YOLO 工具已[另行封存](YOLO_ARCHIVE.md)。
 
 ## 直接玩八種忍術
 
@@ -12,11 +12,15 @@ Windows 安裝 64 位元 Python 3.12 後，雙擊根目錄的 **start-ar.bat**�
 .\start-ar.bat
 ```
 
-預設為 **1 自由模式**，等左上角顯示 CUDA 或 CPU，做十字印 0.4 秒即可試影分身。按 **2 引導模式** 選「通靈之術」，照右側參考圖依序做亥、戌、酉、申、未。召喚後雪豹或山鴞會變成隨頭部轉向、眨眼與張嘴的頭套。空白鍵解除或重置，Esc 離開。
+預設為 **1 自由模式**，等左上角顯示 CPU，做十字印 0.4 秒即可試影分身。按 **2 引導模式** 選「通靈之術」，照右側參考圖依序做亥、戌、酉、申、未。召喚後雪豹或山鴞會變成隨頭部轉向、眨眼與張嘴的頭套。空白鍵解除或重置，Esc 離開。
 
-**3 展示模式** 可用滑鼠直接施放前七招。缺少模型的電腦可用 `.\start-ar.bat --mode demo`。自由和引導的結印辨識另需既有 Detector 的 `.venv` 與本機 Colab 權重，兩者不隨 Git 傳送。安裝、操作與測試詳見[主程式說明](ar/README.md)。
+**3 展示模式** 可用滑鼠直接施放前七招。缺少模型的電腦可用 `.\start-ar.bat --mode demo`。自由與引導模式使用本機 `.local/landmarks/` 的 model.json 和三個 .joblib 檔。交件包隨附這些模型。單獨複製 Git 原始碼需另外帶入可信任的模型，或依[訓練說明](tools/landmarks/README.md) 從本機資料建立。操作詳見[主程式說明](ar/README.md)。
 
 只想試聽或更換聲音，雙擊 **audio-ar.bat**。管理器能逐招匯入、試聽和還原，無須啟用鏡頭。匯入的素材留在本機。新下載的專案會使用隨附的日語合成語音和合成音效，詳見[原音匯入與播放時機](ar/README.md#試聽和更換音訊)。
+
+## 單獨測試結印
+
+雙擊 **start-detector.bat**，手腕和雙手入鏡。辨識器會顯示手數、候選分數、計時和最後確認的印。按 Q 或 Esc 離開。與主程式分開啟動。模型比較與測試限制見 [辨識說明](tools/landmarks/README.md)。
 
 ## 在 Windows 開始拍攝
 
@@ -34,7 +38,9 @@ python main.py
 3. 按「待修」檢查漏抓的影格。把框調整到涵蓋兩手，捨棄模糊的照片，再按儲存。
 4. 關閉網頁並在終端機按 Ctrl+C 結束。
 
-## 安裝 Trainer 與 Detector
+## 封存工具 · YOLO Trainer 與 Detector
+
+以下為舊版操作紀錄。v1.1.0 主程式與手部 Detector 使用 `.ar-venv`，不需安裝下列套件。
 
 在倉庫根目錄開啟 PowerShell。以下為本機驗證過的 Python 3.12、NVIDIA GPU 及 CUDA 12.8 版 PyTorch 安裝方式。已建好的 .venv 可直接使用，請勿重建。
 
@@ -57,7 +63,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -X utf8 tools/detector/main.py
 ```
 
-## 使用 Colab 訓練
+## 封存流程 · 使用 Colab 訓練
 
 在 Trainer 按「匯出 Colab 資料集 ZIP」，再依 [Colab 訓練指南](tools/colab/README.md) 操作。獨立的 [Colab Trainer v0.1.0](tools/colab/NarutoAR_Trainer.ipynb) 支援雲端硬碟快照、YOLO11n / YOLO11s 比較及權重下載。資料不會自動上傳。
 

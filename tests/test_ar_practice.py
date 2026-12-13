@@ -63,7 +63,7 @@ class SealTests(unittest.TestCase):
         self.assertEqual(self.s.progress, 1)
         self.assertFalse(self.s.special(Spell.MOON))
         self.assertFalse(self.s.special(Spell.SPHERE))
-        self.assertEqual(self.s.tracker, "")
+        self.assertEqual(self.s.tracker, "seals")
         self.hold(2)
         self.assertEqual(self.s.progress, 2)
 

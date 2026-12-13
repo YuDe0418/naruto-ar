@@ -318,7 +318,7 @@ def mode_bar(sc, mode, model, status, hover):
         d.ellipse((295, 23, 303, 31), fill=color)
         d.text(
             (312, 27),
-            f"{model}  {status}",
+            f"{model.upper()}  {status}",
             anchor="lm",
             font=font(16),
             fill=WHITE if hover == "model" else color,
@@ -438,7 +438,7 @@ def practice_ui(renderer, state, sc, now, hover, entered):
         elif now < state.until:
             tip = state.note
         elif hover == "model":
-            tip = "切換 YOLO11n / YOLO11s　L"
+            tip = "切換手部分類器　LR ／ RF ／ GB　L"
         elif hover == "capture" or (state.goal == Spell.CHANGE and state.background is None):
             tip = "按 B 拍攝空景　倒數 5 秒時請離開畫面"
         elif state.accepts_seals and state.status == "載入中":

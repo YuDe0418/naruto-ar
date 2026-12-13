@@ -1,9 +1,10 @@
 """Optional local integration test. Uses only validation images in RAM.
-Hidden window, silent audio, real inference in a separate Python environment.
+Hidden window, silent audio, shared landmark inference.
 No camera, training or test-split access. No frame is saved.
 """
 
 from pathlib import Path
+from functools import lru_cache
 import os
 import sys
 from time import monotonic
@@ -24,16 +25,25 @@ from smoke_ar_window import FakeCamera, hidden_mode
 def integrated():
     paths = ROOT / "tools/collector/dataset/images/val"
     labels = {n for sequence in SEQUENCES.values() for n in sequence}
-    samples = {
-        n: cv2.imread(str(next(iter(sorted(paths.glob(f"sv_{n:02}_*.jpg")))))) for n in labels
-    }
-    assert all(image is not None for image in samples.values())
+    samples = {n: sorted(paths.glob(f"sv_{n:02}_*.jpg")) for n in labels}
+    assert all(samples.values())
+
+    @lru_cache(6)
+    def read(path):
+        raw = cv2.imread(str(path))
+        assert raw is not None
+        return raw
+
+    initial = main.Recognizer().name
     plan = list(SEQUENCES) + [Spell.PHOENIX]
     current = 0
     feed = 12
     start = monotonic()
     since = start
     frames = 0
+    timings = {}
+    arrivals = []
+    sampled = None
     last_progress = -1
     draw = main.draw_ui
     selected = False
@@ -46,7 +56,10 @@ def integrated():
         def latest(self):
             if monotonic() - start > 75:
                 raise TimeoutError((current, feed, last_progress))
-            return samples[feed], monotonic(), 30.0
+            # Cycle validation images in capture order, including missed detections.
+            paths = samples[feed]
+            idx = int(max(0, monotonic() - since) * 6) % len(paths)
+            return read(paths[idx]), monotonic(), 30.0
 
     def key(k):
         pg.event.post(pg.event.Event(pg.KEYDOWN, key=k))
@@ -56,6 +69,10 @@ def integrated():
 
     def observe(renderer, state, now, hover, audio, hidden, debug, entered):
         nonlocal current, feed, frames, since, last_progress, selected, transitioned, changed
+        nonlocal sampled
+        if state.sampled is not None and state.sampled != sampled:
+            sampled = state.sampled
+            arrivals.append((now - sampled) * 1000)
         draw(renderer, state, now, hover, audio, hidden, debug, entered)
         assert renderer.ctx.error == "GL_NO_ERROR"
         assert not state.model_error
@@ -63,9 +80,9 @@ def integrated():
         if current == len(plan):
             if state.mode == Mode.DEMO:
                 key(pg.K_ESCAPE)
-            elif not state.busy and state.model == "11n":
+            elif not state.busy and state.model == initial:
                 key(pg.K_l)
-            elif state.model == "11s" and state.sampled is not None:
+            elif state.model != initial and state.sampled is not None:
                 changed = True
                 key(pg.K_3)
             return
@@ -73,6 +90,14 @@ def integrated():
         if state.busy:
             assert state.spell == goal, (state.spell, goal)
             assert not state.accepts_seals
+            # Keep a subset of effects on screen long enough to sample real render timing.
+            if goal in (Spell.CLONE, Spell.SUMMON, Spell.FIRE):
+                if state.started is None or state.age(now) <= 0:
+                    return
+                times = timings.setdefault(goal.name, [])
+                times.append(now)
+                if now - times[0] < 1.3:
+                    return
             complete.append((state.mode.value, goal.name))
             print("Matched", state.mode, goal.name, flush=True)
             current += 1
@@ -100,7 +125,7 @@ def integrated():
             last_progress = state.progress
             since = now
         feed = SEQUENCES[goal][state.progress]
-        if now - since > 4.0:
+        if now - since > 7.0:
             raise AssertionError(
                 (goal, state.progress, feed, state.detected, state.confidence, state.tracker)
             )
@@ -116,12 +141,23 @@ def integrated():
                 from ar.practice import Practice
 
                 session = Practice(*args)
-                session.background = samples[12].copy()
+                session.background = read(samples[12][0]).copy()
                 return session
 
             practice.side_effect = ready
             main.run(windowed=True, mute=True)
     assert len(complete) == 7 and selected and changed
+    assert "ultralytics" not in sys.modules and "ar.yolo" not in sys.modules
+    import numpy as np
+    import json
+
+    fps = {k: round((len(v) - 1) / (v[-1] - v[0]), 1) for k, v in timings.items()}
+    metrics = dict(
+        casts=complete, fps=fps, latency_ms_p50_p95=np.percentile(arrivals, [50, 95]).tolist()
+    )
+    print(metrics)
+    (ROOT / ".local/landmarks/window.json").write_text(json.dumps(metrics, indent=2))
+    print("mean loop FPS including startup", round(frames / (monotonic() - start), 1))
     print(
         "Verified six free casts, guided Phoenix, L model swap and new inference.", frames, "frames"
     )

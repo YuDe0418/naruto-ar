@@ -1,4 +1,4 @@
-# NarutoAR v1.0.1　結印與八種忍術
+# NarutoAR v1.1.0　結印與八種忍術
 
 預設進入自由模式。左上角顯示 CUDA 或 CPU 後，即可結印。初次使用建議按 2，選「影分身之術」試一次十字印，再選「通靈之術」照參考圖做完五印。
 
@@ -18,14 +18,14 @@ Windows 64 位元、Python 3.12、支援 OpenGL 3.3 的顯示驅動、繁體中�
 
 ## 結印模型
 
-自由及引導模式的結印辨識使用 [Detector](../tools/detector/README.md) 的 `.venv`。這台筆電已安裝完成。新電腦先依[根目錄說明](../README.md)安裝 Detector 的相依套件，把自己保管的本次 Colab 結果放到 `exports/Colab_results/EXP-02/best.pt` 和 `exports/Colab_results/EXP-03/best.pt`。主程式只載入與 [yolo.py](yolo.py) 所記錄 SHA-256 相符的權重。這些本機檔案沒有隨 Git 發送。沒有權重時可直接用 `.\start-ar.bat --mode demo`。
+自由及引導模式採用 [Landmark Detector](../tools/landmarks/README.md)。使用 MediaPipe Tasks 和 Scikit-learn，僅需 `.ar-venv`。程式從 `.local/landmarks/model.json` 讀取選模結果與信心門檻，核對檔案後載入本機分類器。缺少分類器時可用 `.\start-ar.bat --mode demo`。
 
 - **1 自由**　不需點選。由第一個有效印決定招式，只顯示已完成的印。沒有結印進度時才能以掌心或眼睛發動特殊招式。
 - **2 引導**　從左側選一招。依右側手勢圖、下方進度條操作，結錯時仍停在目前這一印。特殊招式只接受所選動作。可直接用 `.\start-ar.bat --mode guide` 啟動。
 - **3 展示**　前七招由滑鼠選擇，無限月讀由閉單眼觸發。
-- 預設 YOLO11n，按 L 或點左上角模型欄可換 YOLO11s，也可用 `.\start-ar.bat --model 11s` 啟動。兩者的信心門檻為 0.60、IoU 為 0.50、輸入最長邊為 640 px。主程式保留高解析度鏡像畫面，YOLO 在獨立程序接收縮小的原始方向影格。啟動器的 `--prepare` 只準備 AR 環境與追蹤模型。
+- 預設使用驗證選出的模型。按 L 或點左上角模型欄可輪換 RF、GB 與 LR，也可用 `.\start-ar.bat --model lr` 指定。F1 顯示從取樣至結果返回的毫秒數及 FPS。相機維持高解析度，辨識取鏡像縮圖，與手掌特效共用手部骨架。
 
-每印穩定 0.4 秒就會亮起紅色印章並響一聲。持續停留只算一次，換成另一個穩定印或放下雙手 0.4 秒即可再次計入。錯印不清空進度，連續 10 秒沒有正確新印會重置。空白鍵可隨時重置。拍空景、等待施放位置或特效進行時暫停新的 YOLO 辨識。施放結束後可繼續選招。
+每印穩定 0.4 秒就會亮起紅色印章並響一聲。持續停留只算一次，換成另一個穩定印或放下雙手 0.4 秒即可再次計入。錯印不清空進度，連續 10 秒沒有正確新印會重置。空白鍵可隨時重置。拍空景、等待施放位置或特效進行時暫停新結印辨識。施放結束後可繼續選招。
 
 | 忍術 | 自由與引導模式 |
 | --- | --- |
@@ -66,7 +66,7 @@ Windows 64 位元、Python 3.12、支援 OpenGL 3.3 的顯示驅動、繁體中�
 | --- | --- |
 | 滑鼠左鍵 | 點左側卷軸，右上角可拍空景、調整音量、靜音、隱藏選單及離開 |
 | 1 / 2 / 3 | 待機時切換自由、引導、展示模式 |
-| L | 自由或引導模式切換 11n / 11s，清空結印進度 |
+| L | 自由或引導模式切換 RF / GB / LR，清空結印進度 |
 | 空白鍵 | 清空進度，取消倒數、等候或施放 |
 | B | 5 秒後拍空景，取消會保留舊的空景 |
 | H | 待機時隱藏或還原選單。施放中自動收起 |
@@ -128,9 +128,9 @@ Windows 64 位元、Python 3.12、支援 OpenGL 3.3 的顯示驅動、繁體中�
 
 離屏測試產生的 `.local/ar/sheet.png` 是七術合成預覽，`variants.png` 可檢查四張插圖，`preview.png` 是卷軸。這些檔案均由 Git 忽略。
 
-本機另可執行 `.\.ar-venv\Scripts\python.exe -X utf8 tests/smoke_ar_seals.py`。它需要兩組權重和本機 val，會以靜態驗證圖按順序重播到隱藏視窗，確認實際推論、六招觸發、切換引導模式及換模型。不讀取 test、不保存照片。實際動作過渡、成功率和 FPS 需另用攝影機確認。
+本機另可執行 `.\.ar-venv\Scripts\python.exe -X utf8 tests/smoke_ar_seals.py`。它需要本機三組分類器和 val，會以靜態驗證圖按順序重播到隱藏視窗，確認實際推論、六招觸發、切換引導模式及換模型。不讀取 test、不保存照片。實際動作過渡、成功率和 FPS 需另用攝影機確認。
 
-這台電腦另有 `.local/ar/test-portrait.png` 合成人像測試圖，左右兩格分別是雙眼睜開與畫面右眼閉合。若有該圖，隱藏視窗測試也會經由實際追蹤執行緒檢查閉眼、觸發、雙眼、人物遮罩及解除。執行以下指令可用合成人像及模擬的手掌、結印、轉頭與表情輸入重建 `.local/ar/v101/sheet.png`、`controls.png`、螺旋丸引導與倒數截圖 `sphere-guide.png`、`sphere-charge.png` 和 32 秒無聲預覽 `preview.mp4`。省略 `--video` 可只輸出圖片。
+這台電腦另有 `.local/ar/test-portrait.png` 合成人像測試圖，左右兩格分別是雙眼睜開與畫面右眼閉合。若有該圖，隱藏視窗測試也會經由實際追蹤執行緒檢查閉眼、觸發、雙眼、人物遮罩及解除。執行以下指令可用合成人像及模擬的手掌、結印、轉頭與表情輸入重建 `.local/ar/v110/sheet.png`、`controls.png`、螺旋丸引導與倒數截圖 `sphere-guide.png`、`sphere-charge.png` 和 32 秒無聲預覽 `preview.mp4`。省略 `--video` 可只輸出圖片。
 
 ```powershell
 .\.ar-venv\Scripts\python.exe -X utf8 tests/smoke_ar_effects.py --video

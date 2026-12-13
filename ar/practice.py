@@ -3,7 +3,7 @@
 from enum import Enum
 
 from core import ZH
-from core.detector import Stabilizer
+from core.recognition import SealDwell, GAP
 from ar.casting import Session, Spell, LAUNCH
 
 
@@ -27,17 +27,17 @@ FIRST_SIGN = {pattern[0]: spell for spell, pattern in SEQUENCES.items()}
 # incorrect intermediate seal cannot cast a different technique.
 assert len(FIRST_SIGN) == len(SEQUENCES)
 TIMEOUT = 10.0
-SAMPLE_GAP = 0.30
+SAMPLE_GAP = GAP
 
 
 class Practice(Session):
-    def __init__(self, mode=Mode.FREE, model="11n"):
+    def __init__(self, mode=Mode.FREE, model="auto"):
         self.mode = mode
         self.guide = Spell.CLONE
         self.model = model
         self.status = "載入中"
         self.model_error = False
-        self.stable = Stabilizer()
+        self.stable = SealDwell()
         self.stamp = None
         self.stamped_at = -100.0
         self.palm_armed = True
@@ -56,11 +56,10 @@ class Practice(Session):
         self.sampled = None
         self.palm_at = self.palm_seen = self.palm_side = None
         if release:
-            self.stable = Stabilizer()
+            self.stable = SealDwell()
         else:
             # Keep the latch across a cast. A held last sign cannot recast.
-            self.stable.label = None
-            self.stable.elapsed = 0.0
+            self.stable.reset()
 
     def stop(self):
         self.auto_sphere = False
@@ -122,6 +121,8 @@ class Practice(Session):
         eyes = self.eyes_enabled and self.special(Spell.MOON)
         if self.palms_enabled and self.special(Spell.SPHERE):
             return "idle" if eyes else "palm"
+        if self.accepts_seals and not self.model_error:
+            return "seals"
         return "eyes" if eyes else ""
 
     def expire(self, now):
@@ -136,9 +137,6 @@ class Practice(Session):
             return
         if self.sampled is not None and stamp <= self.sampled:
             return
-        if self.sampled is None or stamp - self.sampled > SAMPLE_GAP:
-            self.stable.label = None
-            self.stable.since = stamp
         self.detected, self.confidence, self.sampled = label, score, stamp
         event = self.stable.update(label, stamp)
         if event is None:

@@ -1,4 +1,4 @@
-"""NarutoAR Windows desktop launcher. One camera, isolated YOLO process."""
+"""NarutoAR Windows desktop launcher. One camera, shared hand landmarks."""
 
 import argparse
 import os
@@ -15,7 +15,7 @@ from ar import __version__
 from ar.audio import Audio
 from ar.casting import Spell, WINK_GAP
 from ar.practice import Mode, Practice, SIGNS
-from ar.yolo import SealWorker, WEIGHTS
+from core.recognition import Recognizer, MODELS
 from ar.models import prepare
 from ar.render import Renderer
 from ar.tracking import Worker
@@ -50,7 +50,7 @@ def poll(camera):
         return packet
 
 
-def run(index=0, windowed=False, mute=False, mode=Mode.FREE, model="11n"):
+def run(index=0, windowed=False, mute=False, mode=Mode.FREE, model="auto"):
     prepare()
     enable_dpi()
     with ExitStack() as stack:
@@ -79,12 +79,20 @@ def run(index=0, windowed=False, mute=False, mode=Mode.FREE, model="11n"):
         state = Practice(mode, model)
         engine = None
 
-        def stop_engine():
-            if engine:
-                engine.close()
+        def load_engine():
+            try:
+                classifier = Recognizer(state.model)
+            except (OSError, ValueError, KeyError, ImportError, EOFError) as error:
+                print("結印模型載入失敗", error, file=sys.stderr)
+                state.model_error = True
+                state.status = "載入失敗"
+                return None
+            state.model = classifier.name
+            state.status = "CPU"
+            state.model_error = False
+            return classifier
 
-        stack.callback(stop_engine)
-        yolo_ms = 0.0
+        seal_ms = 0.0
         hidden = debug = False
         frame = None
         face_picture = None
@@ -142,10 +150,12 @@ def run(index=0, windowed=False, mute=False, mode=Mode.FREE, model="11n"):
                 elif action == "model" and not state.busy and state.mode != Mode.DEMO:
                     state.reset()
                     state.clear(release=True)
-                    state.model = "11s" if state.model == "11n" else "11n"
-                    state.status = "載入中"
+                    state.model = (
+                        MODELS[(MODELS.index(state.model) + 1) % len(MODELS)]
+                        if state.model in MODELS
+                        else "auto"
+                    )
                     state.model_error = False
-                    stop_engine()
                     engine = None
                     audio.select()
                 elif action == "stop":
@@ -169,25 +179,21 @@ def run(index=0, windowed=False, mute=False, mode=Mode.FREE, model="11n"):
                 elif isinstance(action, Spell):
                     state.choose(action, now, audio)
 
-            if engine is None and state.mode != Mode.DEMO:
-                engine = SealWorker(state.model)
-            if engine:
-                state.model_error = bool(engine.error)
-                state.status = "載入失敗" if engine.error else engine.device or "載入中"
-                detection = engine.poll()
-                if detection:
-                    generation, stamp, label, score = detection
-                    if generation == state.generation:
-                        yolo_ms = 1000 * (now - stamp)
-                        state.seal(label, score, stamp, now, audio)
+            if engine is None and state.mode != Mode.DEMO and not state.model_error:
+                engine = load_engine()
+                now = monotonic()
             packet = poll(camera)
             if packet is not None:
                 raw, last, fps = packet
-                if engine and state.accepts_seals:
-                    engine.submit(raw, state.generation, last)
                 frame = cv2.flip(raw, 1)
                 if state.need_sample(now):
-                    tracker.submit(state.tracker, frame, state.generation, last)
+                    tracker.submit(
+                        state.tracker,
+                        frame,
+                        state.generation,
+                        last,
+                        engine if state.accepts_seals else None,
+                    )
             elif now - last > 5:
                 raise RuntimeError("鏡頭逾時，請確認鏡頭權限、相機編號及連線")
             if frame is None:
@@ -200,7 +206,10 @@ def run(index=0, windowed=False, mute=False, mode=Mode.FREE, model="11n"):
                 ms = result.latency * 1000
                 if result.error:
                     print("追蹤失敗", result.error)
-                    if result.key in ("idle", "palm"):
+                    if result.key == "seals":
+                        state.model_error = True
+                        state.status = "載入失敗"
+                    elif result.key in ("idle", "palm"):
                         state.info("自動追蹤失敗，請檢查主控台", now, 5)
                         state.palms_enabled = False
                     elif result.key in ("eyes", "eclipse"):
@@ -210,8 +219,11 @@ def run(index=0, windowed=False, mute=False, mode=Mode.FREE, model="11n"):
                     else:
                         state.stop()
                         state.info("追蹤失敗，請檢查主控台訊息", now, 5)
-                elif result.key in ("idle", "palm"):
-                    if now - result.sampled < WINK_GAP:
+                elif result.key in ("idle", "palm", "seals"):
+                    if result.prediction is not None and state.accepts_seals:
+                        seal_ms = 1000 * (now - result.sampled)
+                        state.seal(*result.prediction, result.sampled, now, audio)
+                    if result.key != "seals" and now - result.sampled < WINK_GAP:
                         state.idle_sample(result.targets, result.hands, result.sampled)
                         if result.picture is not None:
                             face_picture, face_time = result.picture, result.sampled
@@ -243,7 +255,7 @@ def run(index=0, windowed=False, mute=False, mode=Mode.FREE, model="11n"):
                 )
                 stats = (
                     (
-                        f"YOLO{state.model}  {state.status}  {detection_label} {state.confidence:.2f}  {yolo_ms:.0f} ms    "
+                        f"{state.model.upper()}  {state.status}  {detection_label} {state.confidence:.2f}  {seal_ms:.0f} ms    "
                         if state.accepts_seals
                         else ""
                     )
@@ -278,7 +290,7 @@ def main():
     parser.add_argument(
         "--mode", choices=("free", "guide", "demo"), default="free", help="自由、引導、展示"
     )
-    parser.add_argument("--model", choices=tuple(WEIGHTS), default="11n", help="結印模型")
+    parser.add_argument("--model", choices=("auto", *MODELS), default="auto", help="結印模型")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--prepare", action="store_true", help="只準備追蹤模型，不啟用鏡頭")
     modes.add_argument("--audio", action="store_true", help="開啟音訊管理器，不啟用鏡頭")
@@ -295,7 +307,12 @@ def main():
         return run_panel()
     if args.prepare:
         prepare()
-        print("追蹤模型已就緒")
+        try:
+            classifier = Recognizer(args.model)
+        except FileNotFoundError:
+            print("追蹤模型已就緒，請依 tools/landmarks/README.md 準備分類器。")
+            return
+        print("追蹤與結印模型已就緒", classifier.name, classifier.threshold)
         return
     try:
         run(args.camera, args.windowed, args.mute, Mode[args.mode.upper()], args.model)

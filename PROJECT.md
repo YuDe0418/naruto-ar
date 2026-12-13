@@ -9,10 +9,11 @@
 | [Collector](tools/collector/README.md) | 使用者選類別，MediaPipe 提供骨架與兩手合併框，人工檢查後寫入 YOLO 標註 | v0.1.2 可執行 |
 | [Trainer](tools/trainer/README.md) | 檢查資料分組、訓練偵測模型、保存最佳權重與評估結果 | v0.1.3，已完成首次正式訓練及本機匯出功能 |
 | [Colab Trainer](tools/colab/README.md) | 透過私人 Drive 讀取 train、val，依序訓練並比較 YOLO11n、YOLO11s | v0.1.0，本機已核對 EXP-02／03 權重與同一驗證集的比較表 |
-| [Detector](tools/detector/README.md) | 從整幅攝影機畫面輸出結印位置、類別與信心分數 | v0.1.3，已有本機個別結印引導報告 |
-| [NarutoAR 主程式](ar/README.md) | 自由、引導及展示模式，結印和特殊動作觸發八術 | v1.0.1 已通過影格重播，待本人連續結印實測 |
+| [Landmark Detector](tools/landmarks/README.md) | MediaPipe 手部特徵擷取、CPU 訓練與獨立即時辨識 | v0.1.0，與主程式共用辨識邏輯 |
+| [封存的 YOLO Detector](tools/detector/README.md) | 從整幅攝影機畫面輸出結印位置、類別與信心分數 | v0.1.3，已有本機個別結印引導報告 |
+| [NarutoAR 主程式](ar/README.md) | 自由、引導及展示模式，結印和特殊動作觸發八術 | v1.1.0 改用雙手骨架，待本人連續結印實測 |
 
-採用 Python 原始碼交付。Collector 是 Python 本機服務搭配瀏覽器端 MediaPipe。Trainer 使用 Python 本機服務與瀏覽器介面，預設 YOLO11n，可切換 YOLO11s。Detector 採用 OpenCV 與快捷鍵。兩者共用 core 的類別契約。首次正式訓練結果見 HANDOFF.md，整合後的鏡頭辨識效能待實測，主程式使用 MediaPipe 定位手掌、嘴部和人物輪廓，OpenGL 即時合成。
+採用 Python 原始碼交付。Collector 是 Python 本機服務搭配瀏覽器端 MediaPipe。Trainer 使用 Python 本機服務與瀏覽器介面，預設 YOLO11n，可切換 YOLO11s。Detector 採用 OpenCV 與快捷鍵。兩者共用 core 的類別契約。上述 YOLO 工具已封存。現行主程式與獨立辨識共用 `.ar-venv`。MediaPipe 定位手掌、嘴部和人物輪廓，OpenGL 即時合成。現場連續結印待實測。
 
 ## 資料契約
 
@@ -32,7 +33,7 @@
 
 ## 主程式目前操作
 
-主程式 v1.0.1 共八術。一次一招，施放中收起選單與暫停新的 YOLO 推論。六招由結印觸發，螺旋丸和無限月讀獨立使用手掌、臉部追蹤，不新增 YOLO 標籤。保留全螢幕、音量及除錯控制。
+主程式 v1.1.0 共八術。一次一招，施放中收起選單與暫停結印分類。六招由結印觸發，螺旋丸和無限月讀獨立使用手掌、臉部追蹤，不新增 YOLO 標籤。保留全螢幕、音量及除錯控制。
 
 - 通靈之術、變身術及影分身各 10 秒。靈獸從召喚陣跑跳或飛向頭部，煙霧後變成雪豹或山鴞頭套，跟隨位置、縮放、頭部轉向、眨眼與張嘴。變身前按 B 拍空景。兩種火遁從嘴部發射後自行結束。
 - 千鳥和螺旋丸從張開手掌開始。千鳥握拳解除。螺旋丸前 2 秒蓄力，再增亮 1 秒，第 3 秒脫離掌心，朝鏡頭飛行後爆開。發射前可握拳取消。
@@ -42,7 +43,7 @@
 
 ## 結印與模式切換
 
-預設採 EXP-02（YOLO11n），待機按 L 可改用 EXP-03（YOLO11s）。640 px，conf 0.60、IoU 0.50，與 Detector 共用 13 類檢查及穩定判斷。
+預設採 MediaPipe Hand Landmarker 與 Scikit-learn。獨立 Detector 和 AR 共用 215 維特徵、負樣本拒絕、信心門檻及短暫漏判容錯。未定位雙手時不判定結印。原 YOLO 開發線見 [封存說明](YOLO_ARCHIVE.md)。
 
 - 啟動直接進入全螢幕鏡頭畫面。以滑鼠或數字鍵切換自由、引導及展示模式。展示模式可點選前七招。F1 切換工程除錯資訊。
 - 自由模式可在畫面任意處結印，系統自行判斷忍術。引導模式左側選忍術，右側顯示黑白手勢參考，底部顯示進度。採用墨色、朱紅、和紙卷軸風格。

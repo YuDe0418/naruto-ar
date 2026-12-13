@@ -1,8 +1,15 @@
 # CLI 接手指南
 
-**[主程式 v1.0.1](ar/README.md)、Collector v0.1.2、Trainer v0.1.3、Detector v0.1.3、[Colab Trainer v0.1.0](tools/colab/README.md)。** 使用者在 Work 討論需求，日後在 Windows 本機 CLI 開發。請先讀 [AGENTS.md](AGENTS.md)，收到明確開發指令前保持討論或指定查核模式。
+**[主程式 v1.1.0](ar/README.md)、[Landmark Detector v0.1.0](tools/landmarks/README.md)、Collector v0.1.2、Trainer v0.1.3、Detector v0.1.3、[Colab Trainer v0.1.0](tools/colab/README.md)。** 使用者在 Work 討論需求，日後在 Windows 本機 CLI 開發。請先讀 [AGENTS.md](AGENTS.md)，收到明確開發指令前保持討論或指定查核模式。
 
 ## 主程式接續點
+
+- 2026-12-13。YOLO 已暫停。[封存說明](YOLO_ARCHIVE.md) 對應本機 `archive/yolo-recognition` 的 `54493ad`，含 v1.0.1 螺旋丸。原檔及本機 ZIP 共 6,296 個檔案逐筆比對 SHA-256。另有 24 份私人 Drive 實驗副本，已比對雜湊及未共用狀態，清單在 `.local/archive/yolo-v101/drive.json`。無推送。
+- 在 main 以 `start-ar.bat` 或 `start-detector.bat` 啟動。主程式和獨立辨識使用 `.ar-venv`、`core/landmarks.py` 及 `core/recognition.py`。預設 LR 0.80。L 輪換 RF、GB、LR。訓練、報告及複測限制見 [辨識說明](tools/landmarks/README.md)。舊版設定和操作只適用下方歷史版本。
+- 全部 1,760 張依原始分組轉換。1,560 張正樣本中 1,490 張定位雙手。交件版 test 複測 133/150，酉 0/10，巳 4/10。不得宣稱真人通靈和豪火球已穩定。優先以手機短片補酉及巳，再用不同場地測試。展示備援為 3。未拿 test 擬合模型。前版曾檢視同一組測試結果，後續請用新錄影獨立驗收。
+- `.local/landmarks/` 保留模型、特徵與各項報告。baseline/ 為第一版，selection/ 為選模階段。隱藏視窗及離屏合成、六招重播、模型切換和 `.local/ar/v110/preview.mp4` 已驗證。鏡頭只做短暫取流測試，沒有雙手入鏡，未保存影像。單元測試共 81 項，主環境通過 65 項，其餘 16 項音訊由 AR 環境覆蓋。Ruff 和 pip check 通過。保留原 17 軌匯入音效於本機，交件包 `exports/NarutoAR-v1.1.0.zip` 用合成備援。未實測喇叭或跨場地連續結印。
+
+### v1.0.1 交接紀錄
 
 - 2026-12-13，main 分支。上次推送的 v1.0.0 是 `6e51458`，本輪 v1.0.1 修改留在本機，尚未提交。沿用原有啟動器 `start-ar.bat`，操作見 [主程式說明](ar/README.md)。
 - 螺旋丸取消掌心向上的限制。自由模式無結印進度時，單手張掌即可，左右皆可。引導模式先選螺旋丸。穩定張掌約 0.35 秒後顯示蓄力，從張掌開始算 3 秒射出。發射前跟隨同一隻手，握拳可取消。特效結束後先放下手再張掌。未改結印順序、模型、音效及其他七招的操作。
