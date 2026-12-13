@@ -1,8 +1,44 @@
 # CLI 接手指南
 
-**[主程式 v1.1.0](ar/README.md)、[Landmark Detector v0.1.0](tools/landmarks/README.md)、Collector v0.1.2、Trainer v0.1.3、Detector v0.1.3、[Colab Trainer v0.1.0](tools/colab/README.md)。** 使用者在 Work 討論需求，日後在 Windows 本機 CLI 開發。請先讀 [AGENTS.md](AGENTS.md)，收到明確開發指令前保持討論或指定查核模式。
+**[主程式 v1.3.1](ar/README.md)、[VFX Preview v0.1.0](tools/vfx_preview/README.md)、[Landmark Detector v0.1.0](tools/landmarks/README.md)、Collector v0.1.2、Trainer v0.1.3、Detector v0.1.3、[Colab Trainer v0.1.0](tools/colab/README.md)。** 使用者在 Work 討論需求，日後在 Windows 本機 CLI 開發。請先讀 [AGENTS.md](AGENTS.md)，收到明確開發指令前保持討論或指定查核模式。
 
 ## 主程式接續點
+
+### v1.3.1 全合成音訊 ｜ 2026-12-14
+
+- 主程式和 **audio-ar.bat** 只播放合成音。八句日語喊招的來源與署名見 [NOTICE.md](ar/assets/ja/NOTICE.md)。20 軌忍術音效、配樂、選單及結印提示由程式合成。舊匯入工具僅供封存，`.local/ar/audio/` 的 17 軌錄音和 3 份備份均已比對 SHA-256，內容未變。
+- 本機 `.local/ar/v131/eight-synth.wav` 按 1 至 8 排列，約 41 秒，無配樂，部分持續時間縮短。雙擊 **audio-ar.bat** 可聽完整時序。
+- 已通過 18 項音訊測試、音源檢查、兩種尺寸的試聽視窗測試和離屏八術測試。使用模擬音訊裝置，實機喇叭音量及鏡頭施放同步待測。未推送或重打交件 ZIP。
+
+### v1.3.0 八術特效 ｜ 2026-12-13
+
+- 已完成千鳥以外七招的第二輪特效優化，保留千鳥、十二地支圖卡、結印、模型與音效時序。共用 `ar/trajectory.glsl`、`ar/particles.vert`、`ar/vfx/shaders/`。工作區延續尚未提交的 v1.2.x，未推送或更新交件 ZIP。
+- 雙擊 `start-vfx.bat` 按 1 至 8 免結印預覽。新版與 v1.2.1 對照圖 `.local/ar/vfx/1.3.0/eight-effects-comparison.png`，無聲合成短片同目錄 `eight-effects.mp4`，34.33 秒、1,030 幀皆可解碼。舊版渲染檔存於 `.local/ar/vfx/source-v121/`。
+- 兩環境覆蓋 87 項單元測試。三檔各兩輪合計 48 次模擬施放、5,280 幀無 GL 錯誤。離屏特效、預覽、握拳與漏追、模擬降級、隱藏視窗 F11、六招自由與引導鳳仙火重播均通過。詳見[量測條件與結果](docs/優化特效.md)。
+- 待本人確認實體鏡頭的快速揮手、實景遮罩、喇叭音畫同步及現場 FPS。此版未開攝影機或實體喇叭，測試顯示卡為 AMD Radeon(TM) Graphics。
+
+### 2026-12-13 十二地支引導圖
+
+- 已將使用者提供的原圖保留在 `tools/detector/seals.png`，主程式引導卡與舊版 Detector 引導測試共用分格取圖。十字印仍用 `cross.png`。Collector、無圖卡的 Landmark Detector、類別與模型不變。未提交或推送，日後提交請一併包含新 PNG。
+- 逐張核對十二印，驗證 96 張 AR 引導卡及 52 個 Detector 模擬畫面。兩環境覆蓋 87 項單元測試。預覽在 `.local/ar/seal-guide/` 的 `twelve.png`、`guide.png` 和 `detector.png`。本輪未使用實體鏡頭。
+
+### v1.2.1 千鳥放電
+
+- 已完成掌心聚電、沿指尖與前臂分岔、回閃、分段熄滅、揮手拖尾和握拳收束。已核對 10.3 秒無聲對照影片共 309 幀。720p Medium 離屏合成平均由每幀 1.54 ms 降至 1.39 ms，未計入鏡頭、辨識與 UI。
+- 2026-12-13。僅修改千鳥特效，共用渲染器載入 `ar/vfx/lightning.py` 與 `ar/vfx/shaders/lightning.*`。結印、語音、追蹤及握拳 0.32 秒解除不變。其餘忍術等使用者另行指定。沿用 v1.2.0 未提交的工作區，未推送或重打包。
+- 雙擊 `start-vfx.bat` 按 3，拖曳手掌，L 慢放、B 切換明暗、按住 F 握拳。合成手掌的前後對照 `.local/ar/vfx/1.2.1/chidori-comparison.mp4`、同名 PNG 及 `chidori-timings.json` 留在本機。渲染基準存於 `.local/ar/vfx/source-v120/`。
+- 兩環境覆蓋 87 項單元測試。三檔預覽、離屏合成、跳轉、漏追、收束、隱藏視窗 F11、六招自由及引導鳳仙火重播通過。待機與另外七招在三檔共 174 張取樣畫面和 v1.2.0 逐像素相同。[離屏數據與參考](docs/優化特效.md)已更新。
+- 待本人在展示光線下用左右手交替試千鳥，確認手臂反光、快速揮手與音畫同步。上方中央的遠端電弧使用固定構圖衰減，未加臉部偵測。這輪沒有開實體鏡頭或喇叭。
+
+### v1.2.0 特效優化
+
+- 2026-12-13。基準為已推送的 `main` 提交 `a6eddf8`。本輪變更留在工作區，尚未提交、推送或更新舊交件 ZIP。包含新目錄 `ar/vfx/`、`tools/vfx_preview/` 及 `.agents/skills/naruto-ar-vfx/`。原三個靈獸與月讀 GLSL 檔已移入 `ar/vfx/shaders/`。辨識、音訊及 YOLO 封存不變。
+- 雙擊 `start-vfx.bat` 免結印看八術，正式程式仍用 `start-ar.bat`。起始畫質 Medium，按 F1 檢查當前檔位。操作及[離屏耗時](docs/優化特效.md)另有說明。比較圖、八術無聲剪輯與量測在 `.local/ar/vfx/1.2.0/` 的 `comparison.png`、`eight-effects.mp4` 及 `timings.json`。影片使用合成人像、模擬追蹤及剪短的片段，完整閉眼測試另見 `.local/ar/v120/preview.mp4`。
+- 85 項單元測試由兩環境覆蓋。預覽驗證明暗背景、拖曳、暫停、重播、握拳與漏追、PNG、MP4、模擬負載降級及單像素條紋保真。三檔各兩輪，共 48 次離屏模擬施放，5,280 幀無 GL 錯誤，貼圖快取維持 20 張。隱藏視窗 F11、閉眼、六招自由與引導鳳仙火驗證圖重播通過。
+- AMD Radeon(TM) Graphics，實體攝影機 1280 × 720，隱藏視窗 1440 × 810，靜音短測。自由待機鏡頭 17.0 FPS、畫面 60.6 FPS，切展示定時啟動通靈後分別為 17.8、60.5 FPS。自由模式 44 次取樣至結果返回延遲中位數 62 ms、第 95 百分位 79 ms。僅記數字，未保存鏡頭影像。
+- **待本人實測**。鏡頭新影格未達 30 FPS，先在展示光線下檢查曝光及 F1 數值，測快速移動手部、頭套遮擋、兩種火遁音畫同步與連續結印。未驗證實際八術施放成功率、RTX 3050 顯示路徑及喇叭。酉、巳限制沿用 v1.1.0。
+
+### v1.1.0 辨識轉型紀錄
 
 - 2026-12-13。YOLO 已暫停。[封存說明](YOLO_ARCHIVE.md) 對應本機 `archive/yolo-recognition` 的 `54493ad`，含 v1.0.1 螺旋丸。原檔及本機 ZIP 共 6,296 個檔案逐筆比對 SHA-256。另有 24 份私人 Drive 實驗副本，已比對雜湊及未共用狀態，清單在 `.local/archive/yolo-v101/drive.json`。無推送。
 - 在 main 以 `start-ar.bat` 或 `start-detector.bat` 啟動。主程式和獨立辨識使用 `.ar-venv`、`core/landmarks.py` 及 `core/recognition.py`。預設 LR 0.80。L 輪換 RF、GB、LR。訓練、報告及複測限制見 [辨識說明](tools/landmarks/README.md)。舊版設定和操作只適用下方歷史版本。

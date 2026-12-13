@@ -1,8 +1,7 @@
 """Desktop audio library and preview. No camera, display renderer or tracking."""
 
 import tkinter as tk
-from pathlib import Path
-from tkinter import filedialog, messagebox
+from tkinter import messagebox
 
 import pygame as pg
 
@@ -119,16 +118,19 @@ class AudioPanel:
         self.tracks.pack(fill="x")
         self.tracks.columnconfigure(1, weight=1)
 
-        label(body, "僅匯入有權使用的 WAV、MP3 或 OGG。更換或還原會保留備份。", 14, MUTED).pack(
-            side="bottom", fill="x"
-        )
+        label(
+            body,
+            "日語合成語音使用 HTS Voice “Mei”  ·  MMDAgent Project Team  ·  CC BY 3.0",
+            14,
+            MUTED,
+        ).pack(side="bottom", fill="x")
         self.status = label(body, "", 14, MUTED, wraplength=570)
         self.status.pack(side="bottom", fill="x", pady=(0, 5))
         controls = tk.Frame(body, bg=PAPER)
         controls.pack(side="bottom", fill="x", pady=10)
         button(controls, "整招試聽", self.play, RED, PAPER).pack(side="left")
         button(controls, "停止  Esc", self.stop).pack(side="left", padx=8)
-        label(controls, "匯入後請重新啟動主程式套用", 14, MUTED).pack(side="right")
+        label(controls, "Esc 停止試聽", 14, MUTED).pack(side="right")
         self.select(self.spell)
 
     def set_volume(self, value):
@@ -150,16 +152,7 @@ class AudioPanel:
 
     def refresh(self):
         pack = self.audio.pack
-        mixed = pack.get(self.spell, "mix") is not None
-        self.mode.configure(
-            text=(
-                "整招使用混合音檔，單獨的語音和施放音效暫停套用。"
-                if mixed
-                else "施放音效使用單顆火球，按發射時機播放七次。整段音檔請選混合軌。"
-                if self.spell == Spell.PHOENIX
-                else "可分開匯入語音和施放音效，也可直接匯入混合音檔。"
-            )
-        )
+        self.mode.configure(text="全合成音訊　／　內建日語喊招與程式音效，不載入本機錄音")
         for child in self.tracks.winfo_children():
             child.destroy()
         for i, role in enumerate(roles_for(self.spell)):
@@ -168,50 +161,17 @@ class AudioPanel:
                 row=row, column=0, columnspan=5, sticky="ew"
             )
             row += 1
-            custom = pack.is_custom(self.spell, role)
+            missing = pack.get(self.spell, role) is None
             label(self.tracks, ROLES[role], 15, INK, True).grid(row=row, column=0, sticky="w")
             label(
-                self.tracks, pack.label(self.spell, role), 14, RED if custom else MUTED, width=1
+                self.tracks, pack.label(self.spell, role), 14, RED if missing else MUTED, width=1
             ).grid(row=row, column=1, sticky="ew", padx=10)
             button(
                 self.tracks,
                 "試聽",
                 lambda r=role: self.play(r),
-                state="disabled" if pack.get(self.spell, role) is None else "normal",
+                state="disabled" if missing else "normal",
             ).grid(row=row, column=2, pady=4)
-            button(self.tracks, "匯入", lambda r=role: self.change(r), INK, PAPER).grid(
-                row=row, column=3, padx=6
-            )
-            button(
-                self.tracks,
-                "還原",
-                lambda r=role: self.change(r, restore=True),
-                state="normal" if custom else "disabled",
-            ).grid(row=row, column=4)
-
-    def change(self, role, restore=False):
-        self.stop()
-        name = ROLES[role]
-        try:
-            if restore:
-                self.audio.pack.restore(self.spell, role)
-                message = f"已還原{name}，原檔已備份。"
-            else:
-                selected = filedialog.askopenfilename(
-                    parent=self.root,
-                    title=f"匯入{ARTS[self.spell].name}的{name}",
-                    filetypes=[("音訊檔", "*.wav *.mp3 *.ogg")],
-                )
-                if not selected:
-                    return
-                path = Path(selected)
-                self.audio.pack.install(self.spell, role, path)
-                message = f"已匯入{name}　{path.name}"
-        except (ValueError, OSError, pg.error) as exc:
-            messagebox.showerror("無法更新音軌", str(exc), parent=self.root)
-            return
-        self.refresh()
-        self.status.configure(text=message)
 
     def play(self, role=None):
         self.stop()

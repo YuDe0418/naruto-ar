@@ -341,9 +341,7 @@ def guide_card(sc, spell, step):
     d.polygon([(136, 79), (146, 73), (156, 79), (146, 85)], fill=GOLD)
     if seq:
         label = seq[step]
-        img = reference(label, 205).convert("L").convert("RGBA")
         d.rounded_rectangle((34, 100, 257, 308), radius=7, fill="white")
-        im.alpha_composite(img, ((im.width - img.width) // 2, 102))
         d.text((35, 337), f"第 {step + 1} 印", anchor="lm", font=font(19), fill=GOLD)
         d.text((255, 337), SIGNS[label], anchor="rm", font=font(36, True), fill=WHITE)
     else:
@@ -358,7 +356,13 @@ def guide_card(sc, spell, step):
             fill=WHITE,
         )
         d.text((146, 336), "保持 3 秒", font=font(19), anchor="mm", fill=GOLD)
-    return resized(im, sc)
+    card = resized(im, sc)
+    if seq:
+        # Scale once at display resolution, then centre the different row heights.
+        img = reference(label, round(205 * sc)).convert("L").convert("RGBA")
+        origin = ((card.width - img.width) // 2, round(204.5 * sc - img.height / 2))
+        card.alpha_composite(img, origin)
+    return card
 
 
 @lru_cache(maxsize=64)

@@ -1,0 +1,1 @@
+Base local reflection on scene luminance. Reserve white for narrow cores. Soften the highlight shoulder before compositing bloom. Compare bright and dark rooms, including impact and the first frame of lunar reveal.

@@ -7,7 +7,7 @@ import numpy as np
 import pygame as pg
 
 from ar.casting import ARTS, Spell, LAUNCH, IMPACT, WINK_HOLD
-from ar.audio_pack import AudioPack, ROOT, JAPANESE, RATE, HANDS
+from ar.audio_pack import AudioPack, RATE, HANDS, _loop
 
 TAU = 2 * np.pi
 
@@ -35,9 +35,9 @@ def score():
             mix[: pos + len(sound) - end] += sound[end - pos :]
 
     t = times(0.65)
-    drum = (np.sin(TAU * (63 * t - 2.4 * np.exp(-48 * t))) + 0.46 * np.sin(TAU * 92 * t)) * np.exp(
-        -8 * t
-    ) + 0.55 * noise(rng, t, 5400) * np.exp(-65 * t)
+    drum = (
+        np.sin(TAU * (63 * t - 2.4 * np.exp(-48 * t))) + 0.46 * np.sin(TAU * 92 * t)
+    ) * np.exp(-8 * t) + 0.55 * noise(rng, t, 5400) * np.exp(-65 * t)
     rim = (0.65 * np.sin(TAU * 267 * t) + 0.4 * noise(rng, t, 8500)) * np.exp(-23 * t)
     scale = np.array([146.83, 164.81, 174.61, 220, 261.63, 293.66, 329.63, 349.23, 440])
     motifs = [
@@ -75,49 +75,109 @@ def score():
     return np.tanh(mix)
 
 
-def effect(key):
-    rng = np.random.default_rng(18 + key)
-    t = times({0: 0.18, 8: 0.55, 9: 1.6, 5: 3.25, 6: 4.4, 7: 2, 3: 2}.get(key, 1.35))
-    s = np.zeros_like(t)
-    grit = noise(rng, t, 9800)
-    wind = noise(rng, t, 430)
-    if key in (3, 7):
-        if key == 3:
-            s = grit * (0.08 + np.maximum(0, noise(rng, t, 30)) ** 3 * 0.09) + 0.18 * np.sin(
-                TAU * (1700 * t + 65 * np.sin(t * 19))
-            )
-        else:
-            s = 0.26 * wind + sum(
-                0.1 * np.sin(TAU * (f * t + 0.65 * np.sin(38 * t))) for f in (115, 173, 230, 460)
-            )
-    elif key in (5, 6):
-        multi = key == 6
-        for i in range(7 if multi else 1):
-            u = t - 0.55 - i * 0.275
-            dt = u - (1.04 if multi else 1.48)
-            s += np.where(u > 0, (0.4 * wind + 0.12 * grit) * np.exp(-np.maximum(0, u) * 2.3), 0)
-            s += np.where(
-                dt > 0,
-                (wind + 0.19 * grit + np.sin(TAU * (57 * dt - 1.7 * np.exp(-32 * abs(dt)))))
-                * np.exp(-np.maximum(0, dt) * 4.3),
-                0,
-            )
-    elif key == 0:
-        s = (np.sin(TAU * 805 * t) + grit) * np.exp(-36 * t)
-    elif key == 9:
-        s = (0.35 * wind + 0.28 * np.sin(TAU * (92 * t + 72 * t * t))) * t
+FIRE_DELAY = 0.55
+SHOT_INTERVAL = 0.275
+
+
+def envelope(t, onset, decay, attack=0.006):
+    age = np.maximum(0, t - onset)
+    return np.minimum(1, age / attack) * np.exp(-decay * age)
+
+
+def pan(signal, position):
+    """Equal-power panning, with positions from -1 (left) to +1 (right)."""
+    angle = (position + 1) * np.pi / 4
+    return signal[:, None] * np.array([np.cos(angle), np.sin(angle)])
+
+
+def fire_track(spell):
+    """One PCM timeline keeps the seven launches aligned even between camera frames."""
+    multi = spell == Spell.PHOENIX
+    positions = (-0.68, 0.66, -0.28, 0.28, -0.66, 0.62, 0.0) if multi else (0.0,)
+    travel = 1.04 if multi else 1.48
+    rng = np.random.default_rng(200 + spell)
+    mix = np.zeros((round((ARTS[spell].duration - FIRE_DELAY) * RATE), 2))
+    t = times(travel + 1.14)
+    hit = t - travel
+    for i, position in enumerate(positions):
+        wind = noise(rng, t, 520)
+        crackle = noise(rng, t, 7600) * np.maximum(0, noise(rng, t, 41))
+        pitch = 85 + i * 7 if multi else 58
+        rush = np.sin(TAU * (pitch * t - 2.1 * np.exp(-62 * t)))
+        attack = (0.65 * wind + 0.45 * rush + 0.16 * crackle) * envelope(t, 0, 9 if multi else 5)
+        flame = (0.47 * wind + 0.14 * crackle) * np.exp(-abs(hit) * (4 if multi else 1.7))
+        bass = np.sin(TAU * (pitch * 0.8 * hit - 2.4 * np.exp(-35 * abs(hit))))
+        blast = (bass + 0.74 * wind + 0.29 * crackle) * envelope(t, travel, 7 if multi else 4.8)
+        start = round(i * SHOT_INTERVAL * RATE)
+        tail = mix[start : start + len(t)]
+        sound = pan(attack, position * 0.2) + pan(flame + blast, position)
+        sound *= np.minimum(1, np.minimum(t, t[-1] - t) * 85)[:, None]
+        tail += sound[: len(tail)]
+    return np.tanh(mix * (0.83 if multi else 1.25))
+
+
+def hand_loop(spell):
+    rng = np.random.default_rng(18 + spell)
+    t = times(2.4)
+    if spell == Spell.LIGHTNING:
+        # A narrow whine and irregular short discharges above a quieter hum.
+        grit = noise(rng, t, 10600)
+        arcs = np.maximum(0, noise(rng, t, 38)) ** 2
+        current = np.sin(TAU * (1550 * t + 3.8 * np.sin(103 * t) + 0.17 * np.sin(631 * t)))
+        sound = (0.085 + 0.19 * arcs) * grit + 0.12 * current + 0.09 * np.sin(TAU * 119 * t)
     else:
-        s = (0.65 * wind + 0.16 * grit + np.sin(TAU * (51 * t - 3 * np.exp(-24 * t)))) * np.exp(
-            -4 * t
+        # Three rotating air bands drift in and out of phase.
+        swirl = 0.24 * noise(rng, t, 570) * (1 + 0.48 * np.sin(37 * t))
+        sound = swirl + sum(
+            0.105 * np.sin(TAU * (f * t + 0.45 * np.sin(rate * t)))
+            for f, rate in ((109, 21), (165, 30), (327, 43))
         )
-        if key == 4:
-            s += 0.38 * np.sin(TAU * 590 * t) * np.exp(-1.6 * t)
-        if key == 8:
-            s += 0.5 * grit * np.exp(-9 * t)
-        if key == 2:
-            s += 0.26 * np.sin(TAU * (320 * t + 300 * t * t)) * np.exp(-3 * t)
-    fade = np.minimum(1, np.minimum(t, t[-1] - t) * 65)
-    return np.tanh(s) * fade
+    return np.tanh(sound)
+
+
+def effect(spell):
+    if spell in (Spell.FIRE, Spell.PHOENIX):
+        return fire_track(spell)
+    if spell == Spell.MOON:
+        return cinematic(11)
+    rng = np.random.default_rng(61 + spell)
+    length = {Spell.SUMMON: 2.65, Spell.SPHERE: 2.08, Spell.LIGHTNING: 0.77}
+    t = times(length.get(spell, 1.35))
+    wind = noise(rng, t, 580)
+    grit = noise(rng, t, 8100)
+    thud = np.sin(TAU * (62 * t - 2.4 * np.exp(-34 * t)))
+    if spell == Spell.CLONE:
+        clouds = np.zeros((len(t), 2))
+        for i, side in enumerate((-0.38, 0.38, -0.81, 0.81)):
+            puff = noise(rng, t, 710) + 0.26 * grit + 0.61 * thud
+            clouds += pan(puff * envelope(t, 0.035 + i * 0.059, 8), side)
+        return np.tanh(clouds * 0.66)
+    if spell == Spell.CHANGE:
+        puff = 0.76 * wind + 0.22 * grit + 0.36 * np.sin(TAU * (261 * t + 312 * t * t))
+        sound = puff * envelope(t, 0.04, 4.4) + (thud + 0.26 * wind) * envelope(t, 0.83, 14)
+    elif spell == Spell.SUMMON:
+        sound = (0.83 * wind + 0.21 * grit + thud) * envelope(t, 0.04, 3.8)
+        for i, f in enumerate((293.66, 440, 587.33, 881.7)):
+            sound += 0.19 * np.sin(TAU * f * t) * envelope(t, 0.12 * i, 1.63)
+        sound += (0.4 * wind + 0.17 * grit) * envelope(t, 1.05, 2.8, 0.14)
+    elif spell == Spell.LIGHTNING:
+        sweep = np.sin(TAU * (530 * t + 1120 * t * t + 0.23 * np.sin(379 * t)))
+        sound = (0.66 * grit + 0.4 * thud) * envelope(t, 0, 11)
+        sound += (0.27 * sweep + 0.26 * grit) * envelope(t, 0.09, 2.8)
+    else:  # Palm vortex rising into the sustained third second.
+        rise = np.sin(TAU * (87 * t + 53 * t * t + 0.37 * np.sin(32 * t)))
+        sound = (0.31 * wind + 0.21 * rise) * (0.22 + t * 0.42)
+    return np.tanh(sound) * np.minimum(1, np.minimum(t, t[-1] - t) * 45)
+
+
+def release_sound(spell):
+    t = times(0.56)
+    rng = np.random.default_rng(100 + spell)
+    hz = {Spell.LIGHTNING: 7600, Spell.SPHERE: 710, Spell.MOON: 260}.get(spell, 1250)
+    pitch = 48 + spell * 9
+    sweep = np.sin(TAU * (pitch * t - 2 * np.exp(-28 * t)))
+    air = noise(rng, t, hz)
+    return np.tanh((0.43 * air + 0.42 * sweep) * envelope(t, 0, 9))
 
 
 def cinematic(key):
@@ -133,12 +193,15 @@ def cinematic(key):
     elif key == 11:
         body = np.sin(TAU * (42 * t - 4 * np.exp(-25 * t))) * np.exp(-2.5 * t)
         chime = sum(
-            0.11 * np.sin(TAU * f * t) * np.exp(-t * (0.8 + f / 1800)) for f in (213, 319, 434, 863)
+            0.11 * np.sin(TAU * f * t) * np.exp(-t * (0.8 + f / 1800))
+            for f in (213, 319, 434, 863)
         )
         sound = 0.55 * body + 0.39 * wind * np.exp(-2 * t) + chime
     else:
         d = t - (IMPACT - LAUNCH)
-        whoosh = (0.28 * wind + 0.11 * np.sin(TAU * (308 * t + 95 * t * t))) * np.exp(-abs(d) * 2.4)
+        whoosh = (0.28 * wind + 0.11 * np.sin(TAU * (308 * t + 95 * t * t))) * np.exp(
+            -abs(d) * 2.4
+        )
         boom = (
             np.sin(TAU * (48 * d - 2.7 * np.exp(-31 * abs(d))))
             + 0.57 * wind
@@ -151,7 +214,7 @@ def cinematic(key):
 class Audio:
     """One channel per voice, transition, sustained sound and music bed."""
 
-    def __init__(self, muted=False, *, preview=False, root=ROOT, japanese=JAPANESE):
+    def __init__(self, muted=False, *, preview=False):
         self.muted = muted
         self.level = 70
         self.active = self.started = None
@@ -166,7 +229,9 @@ class Audio:
             pg.mixer.set_num_channels(8)
             self.channels = [pg.mixer.Channel(i) for i in range(8)]
             self.music, self.voice, self.loop, self.outro, self.click, *self.shots = self.channels
-            self.effects = [make_sound(effect(i)) for i in range(10)]
+            tap = times(0.18)
+            grit = noise(np.random.default_rng(18), tap, 9800)
+            self.tap = make_sound(np.tanh((np.sin(TAU * 805 * tap) + grit) * np.exp(-36 * tap)))
             beat = times(0.23)
             self.stamps = [
                 make_sound(
@@ -178,8 +243,15 @@ class Audio:
                 )
                 for f in (440, 494, 587, 659, 740, 880)
             ]
-            self.effects.extend(make_sound(cinematic(i)) for i in (10, 11, 12))
-            self.pack = AudioPack(self.effects, root, japanese)
+            tracks = {}
+            for spell in Spell:
+                tracks[spell, "effect"] = make_sound(effect(spell))
+                tracks[spell, "release"] = make_sound(release_sound(spell))
+                if spell in HANDS:
+                    tracks[spell, "loop"] = _loop(make_sound(hand_loop(spell)))
+            tracks[Spell.MOON, "charge"] = make_sound(cinematic(10))
+            tracks[Spell.SPHERE, "launch"] = make_sound(cinematic(12))
+            self.pack = AudioPack(tracks)
             if not preview:
                 self.music.play(make_sound(score()), -1)
             self.volume()
@@ -188,8 +260,8 @@ class Audio:
             self.problem = "音訊裝置無法使用"
             print(self.problem, exc)
             return
-        if self.pack.errors or self.pack.warnings:
-            self.problem = "部分音軌無法載入，請檢查音訊管理器"
+        if self.pack.errors:
+            self.problem = "部分合成語音無法載入，請檢查 ar/assets/ja"
             for line in self.pack.report():
                 print(line)
 
@@ -206,7 +278,7 @@ class Audio:
 
     def select(self):
         if self.channels:
-            self.click.play(self.effects[0])
+            self.click.play(self.tap)
             self.volume()
 
     def stamp(self, step):
@@ -215,18 +287,12 @@ class Audio:
 
     def intro(self, spell):
         # Align the last syllable with the smoke burst or projectile launch.
-        # Keep hands responsive and leave combined clips on their original timeline.
-        if (
-            not self.channels
-            or spell in HANDS
-            or spell == Spell.MOON
-            or self.pack.get(spell, "mix")
-        ):
+        if not self.channels or spell in HANDS or spell == Spell.MOON:
             return 0.0
         call = self.pack.get(spell, "voice")
         if not call:
             return 0.0
-        offset = 0.55 if spell in (Spell.FIRE, Spell.PHOENIX) else 0.0
+        offset = FIRE_DELAY if spell in (Spell.FIRE, Spell.PHOENIX) else 0.0
         return max(0.0, min(2.6, call.get_length() - offset - 0.06))
 
     def _begin(self, spell, started, intro):
@@ -234,25 +300,15 @@ class Audio:
         self.outro.stop()
         self.active, self.started = spell, started
         self.looped = False
-        self.shot_index = -1
+        self.play_effect = True
         self.launched = False
         if spell == Spell.MOON:
             self.shots[0].play(self.pack.get(spell, "charge"))
             self.volume()
             return
-        combined = self.pack.get(spell, "mix")
-        self.mix_duration = combined.get_length() if combined else 0.0
-        voice = combined or self.pack.get(spell, "voice")
+        voice = self.pack.get(spell, "voice")
         if voice:
             self.voice.play(voice)
-        # The generated fire effects already contain the launch and impact timeline.
-        # An imported fire clip represents a single projectile, cued below.
-        self.fire_clip = (
-            not combined
-            and spell in (Spell.FIRE, Spell.PHOENIX)
-            and (spell, "effect") in self.pack.custom
-        )
-        self.play_effect = not combined and not self.fire_clip
         self.volume()
 
     def _advance(self, elapsed):
@@ -264,12 +320,10 @@ class Audio:
             if age >= WINK_HOLD and not self.launched:
                 self.launched = True
                 self.shots[0].stop()
-                mixed = self.pack.get(spell, "mix")
-                voice = mixed or self.pack.get(spell, "voice")
+                voice = self.pack.get(spell, "voice")
                 if voice:
                     self.voice.play(voice)
-                if not mixed:
-                    self.shots[0].play(self.pack.get(spell, "effect"))
+                self.shots[0].play(self.pack.get(spell, "effect"))
                 self.volume()
             return
         if spell == Spell.SPHERE and age >= LAUNCH:
@@ -281,21 +335,19 @@ class Audio:
                 self.outro.play(self.pack.get(spell, "release"))
                 self.volume()
             return
+        # Fire clips include every shot and impact from the first flash onward.
+        if spell in (Spell.FIRE, Spell.PHOENIX) and age < FIRE_DELAY:
+            return
         if self.play_effect:
             self.shots[0].play(self.pack.get(spell, "effect"))
             self.play_effect = False
             self.volume()
-        if self.fire_clip and age >= 0.55:
-            index = min(6, int((age - 0.55 + 1e-6) / 0.275)) if spell == Spell.PHOENIX else 0
-            if index > self.shot_index:
-                self.shot_index = index
-                self.shots[index % len(self.shots)].play(self.pack.get(spell, "effect"))
-                self.volume()
         if spell in HANDS and not self.looped:
             delay = 2.0 if spell == Spell.SPHERE else 0.0
-            if spell == Spell.LIGHTNING and (spell, "voice") in self.pack.custom:
-                delay = min(0.67, self.pack.get(spell, "voice").get_length() * 0.8)
-            if age >= max(delay, self.mix_duration):
+            if spell == Spell.LIGHTNING:
+                voice = self.pack.get(spell, "voice")
+                delay = min(0.67, voice.get_length() * 0.8) if voice else 0.0
+            if age >= delay:
                 self.loop.play(self.pack.get(spell, "loop"), -1, fade_ms=65)
                 self.looped = True
                 self.volume()
@@ -377,19 +429,21 @@ class Audio:
 
 
 def make_sound(samples):
-    mono = np.clip(samples * 27000, -32767, 32767).astype(np.int16)
-    return pg.sndarray.make_sound(np.stack((mono, mono), axis=1))
+    pcm = np.clip(samples * 27000, -32767, 32767).astype(np.int16)
+    stereo = np.stack((pcm, pcm), axis=1) if pcm.ndim == 1 else pcm
+    return pg.sndarray.make_sound(stereo)
 
 
 def audit():
     """Check every asset using SDL's dummy driver, without camera or speakers."""
     os.environ["SDL_AUDIODRIVER"] = "dummy"
     try:
-        audio = Audio(preview=True)
+        audio = Audio()
         if not audio.channels:
             return 1
+        print(f"配樂、選單提示、{len(audio.stamps)} 段結印提示（程式合成）")
         for line in audio.pack.report():
             print(line)
-        return int(bool(audio.pack.errors or audio.pack.warnings))
+        return int(bool(audio.pack.errors))
     finally:
         pg.mixer.quit()

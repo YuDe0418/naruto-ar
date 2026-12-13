@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 from enum import IntEnum
-from math import hypot
+from math import hypot, exp
 from random import randrange
 
 
@@ -59,6 +59,12 @@ class Target:
     wrist: tuple = (0.5, 0.7)
     side: str = ""
     opened: bool = True
+    tips: tuple = ()
+
+
+def follow(distance, dt):
+    # Equivalent to the previous smoothing at 30 Hz, independent of input cadence.
+    return 1.0 - exp(-max(0.0, dt) * (11.6 + min(65.0, distance * 275)))
 
 
 class Session:
@@ -117,7 +123,9 @@ class Session:
         if spell == Spell.MOON:
             # A click only explains the gesture. It cannot bypass the three-second hold.
             self.info(
-                "面向鏡頭，閉上單眼 3 秒　空白鍵解除" if self.eyes_enabled else "臉部追蹤無法使用",
+                "面向鏡頭，閉上單眼 3 秒　空白鍵解除"
+                if self.eyes_enabled
+                else "臉部追蹤無法使用",
                 now,
                 4,
             )
@@ -247,15 +255,17 @@ class Session:
             else:
                 self.fist = None
             # Smooth small jitter, allow deliberate rapid motion.
-            a = min(0.92, 0.32 + distance(p) * 6)
+            a = follow(distance(p), now - self.last_seen)
+            scale = follow(0.0, now - self.last_seen)
             p = Target(
                 prev.x + a * (p.x - prev.x),
                 prev.y + a * (p.y - prev.y),
-                prev.size * 0.65 + p.size * 0.35,
+                prev.size + scale * (p.size - prev.size),
                 p.closed,
                 p.wrist,
                 p.side,
                 p.opened,
+                p.tips,
             )
         self.anchor, self.last_seen = p, now
 

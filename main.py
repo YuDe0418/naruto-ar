@@ -18,6 +18,7 @@ from ar.practice import Mode, Practice, SIGNS
 from core.recognition import Recognizer, MODELS
 from ar.models import prepare
 from ar.render import Renderer
+from ar.vfx import Quality, TIERS
 from ar.tracking import Worker
 from ar.ui import draw_ui, locate
 from tools.detector.main import Camera, enable_dpi
@@ -50,7 +51,7 @@ def poll(camera):
         return packet
 
 
-def run(index=0, windowed=False, mute=False, mode=Mode.FREE, model="auto"):
+def run(index=0, windowed=False, mute=False, mode=Mode.FREE, model="auto", quality="medium"):
     prepare()
     enable_dpi()
     with ExitStack() as stack:
@@ -64,6 +65,10 @@ def run(index=0, windowed=False, mute=False, mode=Mode.FREE, model="auto"):
         desktop = pg.display.get_desktop_sizes()[0]
         full = not windowed
         renderer, size = screen(full, desktop)
+
+        budget = Quality(quality)
+        renderer.quality = budget
+        print("OpenGL", renderer.ctx.info["GL_RENDERER"])
 
         def release():
             renderer.close()
@@ -138,6 +143,7 @@ def run(index=0, windowed=False, mute=False, mode=Mode.FREE, model="auto"):
                     release()
                     renderer = None
                     renderer, size = screen(full, desktop)
+                    renderer.quality = budget
                     if frame is not None:
                         renderer.upload("camera", frame)
                         renderer.shape = frame.shape[:2]
@@ -261,7 +267,7 @@ def run(index=0, windowed=False, mute=False, mode=Mode.FREE, model="auto"):
                     )
                     + f"鏡頭 {frame.shape[1]} × {frame.shape[0]}  {fps:.0f} FPS   "
                     f"畫面 {clock.get_fps():.0f} FPS   追蹤 {name}  {ms if state.need_sample(now) else 0:.0f} ms   "
-                    f"經過 {state.elapsed(now):.1f} s"
+                    f"經過 {state.elapsed(now):.1f} s  VFX {budget.level}"
                     + (
                         "   眼睛 "
                         + " / ".join(f"{e.height / e.width:.2f}" for e in state.pose.eyes)
@@ -275,6 +281,10 @@ def run(index=0, windowed=False, mute=False, mode=Mode.FREE, model="auto"):
             # With motion, even one frame of skew puts a pupil on the eyelid.
             matched = state.spell in (Spell.SUMMON, Spell.MOON) and now - face_time < 0.23
             picture = face_picture if matched else frame
+            budget.sample(
+                clock.get_time() / 1000,
+                state.started is not None and state.elapsed(now) >= state.intro,
+            )
             renderer.draw(size, state, now, picture if picture is not painted else None)
             painted = picture
             draw_ui(renderer, state, now, hover, audio, hidden, stats, entered)
@@ -288,13 +298,19 @@ def main():
     parser.add_argument("--mute", action="store_true", help="以靜音啟動")
     parser.add_argument("--camera", type=int, default=0, help="攝影機編號")
     parser.add_argument(
-        "--mode", choices=("free", "guide", "demo"), default="free", help="自由、引導、展示"
+        "--mode",
+        choices=("free", "guide", "demo"),
+        default="free",
+        help="自由、引導、展示",
     )
     parser.add_argument("--model", choices=("auto", *MODELS), default="auto", help="結印模型")
+    parser.add_argument("--quality", choices=tuple(TIERS), default="medium", help="特效起始畫質")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--prepare", action="store_true", help="只準備追蹤模型，不啟用鏡頭")
-    modes.add_argument("--audio", action="store_true", help="開啟音訊管理器，不啟用鏡頭")
-    modes.add_argument("--audio-check", action="store_true", help="列出音訊來源，不啟用鏡頭或喇叭")
+    modes.add_argument("--audio", action="store_true", help="試聽合成音訊，不啟用鏡頭")
+    modes.add_argument(
+        "--audio-check", action="store_true", help="列出音訊來源，不啟用鏡頭或喇叭"
+    )
     args = parser.parse_args()
     if args.audio_check:
         from ar.audio import audit
@@ -315,9 +331,20 @@ def main():
         print("追蹤與結印模型已就緒", classifier.name, classifier.threshold)
         return
     try:
-        run(args.camera, args.windowed, args.mute, Mode[args.mode.upper()], args.model)
+        run(
+            args.camera,
+            args.windowed,
+            args.mute,
+            Mode[args.mode.upper()],
+            args.model,
+            args.quality,
+        )
     except (OSError, RuntimeError, gl.Error, pg.error, cv2.error) as exc:
-        print("無法執行 NarutoAR，請檢查相機、OpenGL 3.3 驅動及模型檔案。", exc, file=sys.stderr)
+        print(
+            "無法執行 NarutoAR，請檢查相機、OpenGL 3.3 驅動及模型檔案。",
+            exc,
+            file=sys.stderr,
+        )
         return 1
 
 

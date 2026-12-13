@@ -10,7 +10,9 @@ from PIL import Image, ImageDraw, ImageFont
 from core import LABELS, ROOT
 from tools.detector.guided import TARGETS
 
-ASSETS = ROOT / "tools" / "collector" / "ui"
+# Interior edges of the supplied 1087 x 1447 sheet. Rows have different heights.
+SEAL_COLUMNS = ((26, 357), (382, 713), (737, 1068))
+SEAL_ROWS = ((129, 447), (471, 760), (783, 1077), (1102, 1419))
 PAPER = "#f2e5ca"
 GOLD = "#daba80"
 JADE = "#73d8b0"
@@ -27,17 +29,22 @@ def font(size):
     return ImageFont.load_default(size=size)
 
 
+@lru_cache(maxsize=1)
+def _seal_sheet():
+    with Image.open(Path(__file__).with_name("seals.png")) as sheet:
+        return sheet.convert("RGB")
+
+
 @lru_cache
 def reference(label, limit=235):
     if label == 12:
-        image = Image.open(ASSETS / "cross.png").convert("RGB")
+        with Image.open(ROOT / "tools/collector/ui/cross.png") as cross:
+            image = cross.convert("RGB")
     else:
-        # Same cells as Collector's reference sheet.
-        row, col = divmod(label, 3)
-        x = [(24, 240, 456), (25, 242, 459), (28, 242, 459), (29, 244, 459)][row][col]
-        y = [(335, 336, 336), (591, 592, 592), (848, 849, 849), (1101, 1102, 1102)][row][col]
-        with Image.open(ASSETS / "seals.jpeg") as sheet:
-            image = sheet.crop((x, y, x + 212, y + 235)).convert("RGB")
+        row, col = divmod(label, len(SEAL_COLUMNS))
+        left, right = SEAL_COLUMNS[col]
+        top, bottom = SEAL_ROWS[row]
+        image = _seal_sheet().crop((left, top, right, bottom))
     ratio = limit / max(image.size)
     return image.resize(tuple(round(d * ratio) for d in image.size), Image.Resampling.LANCZOS)
 

@@ -2,7 +2,9 @@
 
 影像處理期末專題｜用筆電鏡頭辨識雙手結印，依照結印順序觸發即時 AR 特效。
 
-[主程式 v1.1.0](ar/README.md) 與[獨立 Detector](tools/landmarks/README.md) 共用 MediaPipe 手部骨架與 CPU 分類器。支援六招結印、張掌螺旋丸與閉單眼無限月讀。YOLO 工具已[另行封存](YOLO_ARCHIVE.md)。
+[主程式 v1.3.1](ar/README.md) 與[獨立 Detector](tools/landmarks/README.md) 共用 MediaPipe 手部骨架與 CPU 分類器。支援六招結印、張掌螺旋丸與閉單眼無限月讀。YOLO 工具已[另行封存](YOLO_ARCHIVE.md)。
+
+只看特效可雙擊 **start-vfx.bat** 開啟 [VFX Preview](tools/vfx_preview/README.md)。預設使用合成畫面，不需要開鏡頭或結印。
 
 ## 直接玩八種忍術
 
@@ -16,7 +18,7 @@ Windows 安裝 64 位元 Python 3.12 後，雙擊根目錄的 **start-ar.bat**�
 
 **3 展示模式** 可用滑鼠直接施放前七招。缺少模型的電腦可用 `.\start-ar.bat --mode demo`。自由與引導模式使用本機 `.local/landmarks/` 的 model.json 和三個 .joblib 檔。交件包隨附這些模型。單獨複製 Git 原始碼需另外帶入可信任的模型，或依[訓練說明](tools/landmarks/README.md) 從本機資料建立。操作詳見[主程式說明](ar/README.md)。
 
-只想試聽或更換聲音，雙擊 **audio-ar.bat**。管理器能逐招匯入、試聽和還原，無須啟用鏡頭。匯入的素材留在本機。新下載的專案會使用隨附的日語合成語音和合成音效，詳見[原音匯入與播放時機](ar/README.md#試聽和更換音訊)。
+雙擊 **audio-ar.bat** 可逐軌或整招試聽，不會開啟鏡頭。八招的日語喊招、音效、背景配樂及操作提示都使用[合成音訊](ar/README.md#全合成音訊)。
 
 ## 單獨測試結印
 
@@ -48,7 +50,7 @@ python main.py
 
 ## 封存工具 · YOLO Trainer 與 Detector
 
-以下為舊版操作紀錄。v1.1.0 主程式與手部 Detector 使用 `.ar-venv`，不需安裝下列套件。
+以下為舊版操作紀錄。現行主程式與手部 Detector 使用 `.ar-venv`，不需安裝下列套件。
 
 在倉庫根目錄開啟 PowerShell。以下為本機驗證過的 Python 3.12、NVIDIA GPU 及 CUDA 12.8 版 PyTorch 安裝方式。已建好的 .venv 可直接使用，請勿重建。
 

@@ -1,0 +1,1 @@
+Use GLSL 330. Place helpers in ar/vfx/shaders and include from scene.frag. UV starts at top left, p.x spans aspect, one unit is screen height. Clamp denominators and bound expensive noise to the effect footprint. Keep the camera and UI at output resolution.

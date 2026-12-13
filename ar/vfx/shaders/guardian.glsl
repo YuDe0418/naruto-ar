@@ -199,7 +199,7 @@ vec3 earTip(vec3 bg, vec2 q, bool cat,float side, float yaw, float pitch){
     return ear;
 }
 
-vec3 guardian(vec3 bg,vec2 q,bool cat){
+vec3 guardian(vec3 bg,vec2 q,bool cat,float arrival){
     float yaw=poseAngles.x, pitch=poseAngles.y;
     if(max(abs(q.x),abs(q.y))>1.52) return bg;
     vec3 c=earTip(bg,q,cat,-1.,yaw,pitch);
@@ -232,7 +232,10 @@ vec3 guardian(vec3 bg,vec2 q,bool cat){
     float key=dot(normal,vec3(-.365,-.69,.625));
     col*=mix(vec3(.636,.659,.833),vec3(.993,.974,1.),smoothstep(.013,.055,key));
     col+=vec3(.056,.043,.018)*smoothstep(.76,.79,key);
-    col+=vec3(.367,.208,.080)*smoothstep(.875,.981,edge);
+    float sideLight=smoothstep(.29,.89,dot(normal.xy,vec2(.84,-.54)));
+    col+=mix(vec3(.074,.162,.32),vec3(.65,.38,.09),sideLight)*smoothstep(.83,.981,edge);
+    float gleam=exp(-abs(arrival-1.12)*7.65);
+    col+=vec3(.59,.37,.09)*gleam*ring(diamond,.118,.05);
     col=mix(col,ink,smoothstep(.954,.992,edge));
     return mix(c,col,fall(.999,1.01,edge));
 }

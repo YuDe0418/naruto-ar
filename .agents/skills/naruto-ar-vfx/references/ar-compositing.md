@@ -1,0 +1,1 @@
+Camera textures are BGR while body cutouts are RGBA. Project mirrored anchors through geometry and project once. Pair masks with their own frames, clear history by generation and keep the central person ahead of delayed echoes. These are screen-space approximations.

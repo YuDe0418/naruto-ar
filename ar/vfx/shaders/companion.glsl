@@ -47,24 +47,32 @@ vec3 spirit(vec3 c,vec2 p,vec2 feet,float size,float k){
     c*=1.-.62*exp(-dot(shadow*vec2(2.8,10.),shadow*vec2(2.8,10.)))*alpha*(1.-.86*sin(jump*3.14159));
     float flight=smoothstep(0.,.09,u)*fall(.91,1.,u);
     if(max(abs(pos.x-.5),abs(pos.y-.5))<.499){
-        vec2 tc=vec2(variant==1?.488:0.,0.)+pos*vec2(variant==1?.512:.488,.5);
-        vec4 still=texture(sprites,tc);
+        vec4 still=spriteCell(pos,0.);
         vec4 moving=travelling(pos,heading<0.&&feline);
         vec3 tint=mix(vec3(1.),vec3(1.24,1.09,.81),smoothstep(.68,1.,pos.y)*.8);
         c=mix(c,still.rgb*tint,(1.-flight)*alpha*still.a);
         c=mix(c,moving.rgb*tint,flight*alpha*moving.a);
+        visibility*=(1.-(1.-flight)*alpha*still.a)*(1.-flight*alpha*moving.a);
     }
-    c+=gold*.46*exp(-abs(leap-.975)*29.)*exp(-length(d)/scale*2.)*alpha;
-    if(t<1.6) c=smoke(c,p-base,t,size*.79);
+    // A short glint marks contact with the head, after the running sprite fades.
+    float contact=exp(-abs(leap-.96)*15.)*strength;
+    float radiusFromHead=length(d)/max(.001,scale);
+    c+=gold*contact*(.73*exp(-radiusFromHead*2.)+.54*ring(radiusFromHead,.69,.09));
+    if(t<1.6){
+        c=smoke(c,p-base+vec2(0.,.04),t*1.52,size*.53,1.);
+        c=smoke(c,p-feet+vec2(.27,.13),t*1.38-.12,size*.33,2.);
+        c=smoke(c,p-feet-vec2(.3,-.1),t*1.07-.07,size*.34,3.);
+    }
     if(leap>.62 && strength>0.){
         vec2 delta=p-destination;
         float radius=companion.z*(1.+.07*exp(-abs(leap-1.)*17.));
         vec2 q=turn(delta,-companion.w)/radius;
         float cover=k*strength*smoothstep(.80,1.,u);
         c*=1.-.39*cover*fall(.99,1.145,length(q-vec2(.03,.086)));
-        c=mix(c,guardian(c,q,feline),cover);
-        c=smoke(c,delta,(leap-.65)*1.53,radius*1.29);
-        if(t>=8.92) c=smoke(c,delta,t-8.92,radius*1.26);
+        visibility*=1.-cover*fall(.95,1.14,length(q));
+        c=mix(c,guardian(c,q,feline,leap),cover);
+        c=smoke(c,delta,(leap-.65)*1.95,radius*1.21,4.);
+        if(t>=8.92) c=smoke(c,delta,t-8.92,radius*1.26,5.);
     }
     return c;
 }

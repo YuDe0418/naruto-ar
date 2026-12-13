@@ -1,0 +1,1 @@
+Run .ar-venv/Scripts/python.exe tests/smoke_ar.py and tests/smoke_ar_effects.py. Warm up each quality, synchronize GPU completion, report adapter, resolution, frame times and whether readback, recognition or encoding ran. Recreate the window and verify UI after resizing.

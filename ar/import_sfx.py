@@ -4,16 +4,18 @@ import argparse
 from hashlib import sha256
 from io import BytesIO
 import os
+import shutil
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from tempfile import NamedTemporaryFile, TemporaryDirectory
+from uuid import uuid4
 import wave
 from zipfile import ZipFile
 
 import numpy as np
 import pygame as pg
 
-from ar.audio import Audio
-from ar.audio_pack import RATE, ROOT
+from ar.audio_pack import RATE, _loop, _read, roles_for
+from ar.models import CACHE
 from ar.casting import Spell
 
 
@@ -44,7 +46,11 @@ CUTS = {
     ),
     Spell.SPHERE: (
         "04_rasengan.mp3",
-        [("mix", 0.0, 2.337, 0.012), ("loop", 0.004, 0.501, 0.0), ("release", 0.932, 1.458, 0.12)],
+        [
+            ("mix", 0.0, 2.337, 0.012),
+            ("loop", 0.004, 0.501, 0.0),
+            ("release", 0.932, 1.458, 0.12),
+        ],
     ),
     Spell.SUMMON: (
         "05_kuchiyose.mp3",
@@ -56,6 +62,95 @@ CUTS = {
     ),
     Spell.PHOENIX: ("07_housenka_ALT_fireball.mp3", [("effect", 0.484, 0.813, 0.129)]),
 }
+
+
+ROOT = CACHE / "audio"
+
+
+def _samples(path, role):
+    pcm = pg.sndarray.array(_read(path)).astype(np.float32)
+    envelope = np.max(np.abs(pcm), axis=1)
+    peak = envelope.max()
+    if peak < 32:
+        raise ValueError("音檔接近無聲，請確認內容")
+    # Remove leading codec padding on calls, not intentional pauses inside a clip.
+    if role in ("voice", "mix", "loop"):
+        active = np.flatnonzero(envelope >= max(32, peak * 0.012))
+        edge = int(RATE * 0.012)
+        pcm = pcm[max(0, active[0] - edge) : active[-1] + edge]
+    if len(pcm) < int(RATE * (0.14 if role == "loop" else 0.045)):
+        raise ValueError("有效音訊太短，請選擇較長的片段")
+    # Limit gain for quiet clips. Leave headroom for music and overlaid sounds.
+    pcm *= min(4.0, 28500.0 / peak)
+    return np.rint(pcm).astype("<i2")
+
+
+class RecordingArchive:
+    """Legacy storage only. No playback path in the app or audition panel."""
+
+    def __init__(self, root):
+        self.root = Path(root)
+        self.custom = {}
+        self.errors = {}
+        for spell in Spell:
+            for role in (*roles_for(spell), "mix"):
+                path = self.path(spell, role)
+                if not path.is_file():
+                    continue
+                try:
+                    self.custom[spell, role] = self._load(path, role)
+                except (OSError, ValueError) as exc:
+                    self.errors[spell, role] = str(exc)
+
+    @staticmethod
+    def _load(path, role):
+        sound = _read(path)
+        if np.max(np.abs(pg.sndarray.samples(sound).astype(np.int32))) < 32:
+            raise ValueError("音檔接近無聲")
+        return _loop(sound) if role == "loop" else sound
+
+    def path(self, spell, role):
+        if role != "mix" and role not in roles_for(spell):
+            raise ValueError("此招式沒有這個音軌")
+        return self.root / spell.name.lower() / (role + ".wav")
+
+    def get(self, spell, role):
+        return self.custom.get((spell, role))
+
+    def _backup(self, path):
+        folder = self.root / "backups" / path.parent.name
+        folder.mkdir(parents=True, exist_ok=True)
+        return folder / f"{path.stem}-{uuid4().hex}.wav"
+
+    def install(self, spell, role, source):
+        dest = self.path(spell, role)
+        source = Path(source)
+        if dest.exists() and source.samefile(dest):
+            raise ValueError("請選擇音訊庫外的原始檔案")
+        pcm = _samples(source, role)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        with NamedTemporaryFile(dir=dest.parent, suffix=".wav", delete=False) as out:
+            tmp = Path(out.name)
+        try:
+            with wave.open(str(tmp), "wb") as writer:
+                writer.setparams((2, 2, RATE, 0, "NONE", "not compressed"))
+                writer.writeframes(pcm.tobytes())
+            candidate = self._load(tmp, role)
+            if not dest.exists() or dest.read_bytes() != tmp.read_bytes():
+                if dest.exists():
+                    shutil.copy2(dest, self._backup(dest))
+                tmp.replace(dest)
+        finally:
+            tmp.unlink(missing_ok=True)
+        self.custom[spell, role] = candidate
+        self.errors.pop((spell, role), None)
+
+    def restore(self, spell, role):
+        path = self.path(spell, role)
+        if path.exists():
+            path.replace(self._backup(path))
+        self.custom.pop((spell, role), None)
+        self.errors.pop((spell, role), None)
 
 
 def segments(archive):
@@ -78,12 +173,11 @@ def segments(archive):
 
 def install(archive, root=ROOT):
     if archive.stat().st_size != 665402 or sha256(archive.read_bytes()).hexdigest() != DIGEST:
-        raise ValueError("與剪輯時的 NarutoAR-SFX.zip 不同，請改用音訊管理器匯入")
+        raise ValueError("與剪輯時的 NarutoAR-SFX.zip 不同，已停止封存")
     os.environ["SDL_AUDIODRIVER"] = "dummy"
     try:
-        audio = Audio(preview=True, root=root)
-        if not audio.channels:
-            raise RuntimeError(audio.problem)
+        pg.mixer.init(RATE, -16, 2, 512, allowedchanges=0)
+        archive_tracks = RecordingArchive(root)
         clips = list(segments(archive))
         with TemporaryDirectory() as temp:
             path = Path(temp) / "segment.wav"
@@ -91,13 +185,13 @@ def install(archive, root=ROOT):
                 with wave.open(str(path), "wb") as out:
                     out.setparams((2, 2, RATE, 0, "NONE", "not compressed"))
                     out.writeframes(x.tobytes())
-                audio.pack.install(spell, role, path)
-                print(spell.name, role, round(audio.pack.get(spell, role).get_length(), 3))
+                archive_tracks.install(spell, role, path)
+                print(spell.name, role, round(archive_tracks.get(spell, role).get_length(), 3))
     finally:
         pg.mixer.quit()
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="離線匯入已核對剪輯點的 NarutoAR-SFX.zip")
+    parser = argparse.ArgumentParser(description="僅封存舊版音效包，主程式不會播放這些錄音")
     parser.add_argument("archive", type=Path)
     install(parser.parse_args().archive)

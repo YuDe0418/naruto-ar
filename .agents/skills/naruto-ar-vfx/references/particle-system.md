@@ -1,0 +1,1 @@
+The vertex pass uses stable seeds and seconds. Reuse trajectory.glsl for centers and impact times. Fade particles at lifetime boundaries. Change draw count within a preallocated buffer, never resample seeds on tier changes.

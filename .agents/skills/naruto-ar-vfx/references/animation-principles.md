@@ -1,0 +1,1 @@
+Use Session.age for the visual clock after spoken intros. Keep LAUNCH and IMPACT shared with audio. Exercise a fist before launch, missed detections and immediate replay. Use elapsed seconds for filter and trail windows.

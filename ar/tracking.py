@@ -54,6 +54,7 @@ def palm_target(xyz, side, aspect):
         (xyz[0, 0] / aspect, xyz[0, 1]),
         side,
         folded <= 1,
+        tuple((xyz[i, 0] / aspect, xyz[i, 1]) for i in (4, 8, 12, 16, 20)),
     )
 
 
@@ -116,7 +117,9 @@ class Tracker:
             else:
                 model = vision.ImageSegmenter.create_from_options(
                     vision.ImageSegmenterOptions(
-                        base_options=base, output_category_mask=False, output_confidence_masks=True
+                        base_options=base,
+                        output_category_mask=False,
+                        output_confidence_masks=True,
                     )
                 )
             self.models[key] = model
@@ -140,7 +143,10 @@ class Tracker:
                 )
                 transforms = result.facial_transformation_matrixes
                 pose = extract_face(
-                    result.face_landmarks[0], scores, w / h, transforms[0] if transforms else None
+                    result.face_landmarks[0],
+                    scores,
+                    w / h,
+                    transforms[0] if transforms else None,
                 )
             mask = None
             if key == "eclipse":
@@ -237,7 +243,13 @@ class Worker:
     def submit(self, key, frame, generation, sampled=None, recognizer=None):
         replace_latest(
             self.requests,
-            (key, frame, generation, monotonic() if sampled is None else sampled, recognizer),
+            (
+                key,
+                frame,
+                generation,
+                monotonic() if sampled is None else sampled,
+                recognizer,
+            ),
         )
 
     def poll(self):

@@ -8,6 +8,8 @@ from types import SimpleNamespace
 from unittest.mock import patch
 import wave
 
+import numpy as np
+
 from ar.casting import Spell, Session, Target
 
 try:
@@ -17,6 +19,7 @@ except ModuleNotFoundError:
 else:
     from ar.audio import Audio
     from ar.audio_pack import AudioPack, JAPANESE, RATE, roles_for
+    from ar.import_sfx import RecordingArchive
 
 
 @unittest.skipIf(pg is None, "音訊測試使用 .ar-venv")
@@ -27,9 +30,7 @@ class AudioTests(unittest.TestCase):
         cls.env.start()
         cls.addClassCleanup(cls.env.stop)
         cls.addClassCleanup(pg.mixer.quit)
-        cls.tmp = tempfile.TemporaryDirectory()
-        cls.addClassCleanup(cls.tmp.cleanup)
-        cls.audio = Audio(root=Path(cls.tmp.name))
+        cls.audio = Audio()
         assert cls.audio.channels and not cls.audio.problem
         cls.call = JAPANESE / "clone.wav"
 
@@ -44,8 +45,8 @@ class AudioTests(unittest.TestCase):
         self.a.last_update = None
         self.a.duck = 1.0
         self.a.volume()
-        self.pack = AudioPack(self.a.effects, self.folder)
-        self.a.pack = self.pack
+        self.pack = self.a.pack
+        self.archive = RecordingArchive(self.folder)
 
     def test_six_cues_use_dedicated_channel(self):
         for step in range(1, 7):
@@ -62,10 +63,10 @@ class AudioTests(unittest.TestCase):
             self.assertEqual(self.pack.label(s, "voice"), "日語合成")
             for role in roles_for(s):
                 clip = self.pack.get(s, role)
-                if role == "mix":
-                    self.assertIsNone(clip)
-                else:
-                    self.assertGreater(clip.get_length(), 0.1)
+                self.assertGreater(clip.get_length(), 0.1)
+                self.assertGreater(np.std(pg.sndarray.samples(clip)), 100)
+            self.assertNotIn("mix", roles_for(s))
+            self.assertIsNone(self.pack.get(s, "mix"))
         self.assertEqual(len(list(self.pack.report())), len(Spell))
 
     def test_wait_duck_mute_restore(self):
@@ -96,13 +97,13 @@ class AudioTests(unittest.TestCase):
         self.a.volume()
         self.assertAlmostEqual(self.a.music.get_volume(), normal)
 
-    def test_mixed_intro_supersedes_both_tracks_then_loop(self):
+    def test_archive_mix_cannot_override_synth_or_recast(self):
         s = Spell.LIGHTNING
-        self.pack.install(s, "mix", self.call)
+        self.archive.install(s, "mix", self.call)
         state = SimpleNamespace(spell=s, started=1.0, intro=0.0)
         self.a.update(state, 1.0)
-        self.assertIs(self.a.voice.get_sound(), self.pack.get(s, "mix"))
-        self.assertFalse(self.a.shots[0].get_busy())
+        self.assertIs(self.a.voice.get_sound(), self.pack.get(s, "voice"))
+        self.assertIs(self.a.shots[0].get_sound(), self.pack.get(s, "effect"))
         self.assertFalse(self.a.loop.get_busy())
         self.a.update(state, 2.4)
         self.assertTrue(self.a.loop.get_busy())
@@ -114,24 +115,24 @@ class AudioTests(unittest.TestCase):
     def test_file_import_preserves_source_and_rolls_back(self):
         s = Spell.SUMMON
         original = self.call.read_bytes()
-        self.pack.install(s, "voice", self.call)
-        dest = self.pack.path(s, "voice")
+        self.archive.install(s, "voice", self.call)
+        dest = self.archive.path(s, "voice")
         with wave.open(str(dest)) as f:
             self.assertEqual((f.getnchannels(), f.getframerate(), f.getsampwidth()), (2, RATE, 2))
         good = dest.read_bytes()
         broken = self.folder / "壞檔.wav"
         broken.write_bytes(b"bad")
         with self.assertRaises(ValueError):
-            self.pack.install(s, "voice", broken)
+            self.archive.install(s, "voice", broken)
         self.assertEqual(dest.read_bytes(), good)
         self.assertEqual(self.call.read_bytes(), original)
-        self.pack.install(s, "voice", JAPANESE / "fire.wav")
-        other = AudioPack(self.a.effects, self.folder)
-        self.assertEqual(other.label(s, "voice"), "已匯入")
-        self.assertEqual(other.label(Spell.CHANGE, "voice"), "日語合成")
+        self.archive.install(s, "voice", JAPANESE / "fire.wav")
+        other = RecordingArchive(self.folder)
+        self.assertIsNotNone(other.get(s, "voice"))
+        self.assertEqual(self.pack.label(s, "voice"), "日語合成")
         other.restore(s, "voice")
         self.assertFalse(dest.exists())
-        self.assertEqual(other.label(s, "voice"), "日語合成")
+        self.assertIsNone(other.get(s, "voice"))
         backups = list((self.folder / "backups").rglob("*.wav"))
         self.assertEqual(len(backups), 2)
         self.assertIn(good, [p.read_bytes() for p in backups])
@@ -139,13 +140,13 @@ class AudioTests(unittest.TestCase):
     def test_corrupt_fallback_and_empty_slot(self):
         s = Spell.CLONE
         for role in ("mix", "voice"):
-            path = self.pack.path(s, role)
+            path = self.archive.path(s, role)
             path.parent.mkdir(exist_ok=True)
             path.write_bytes(b"bad")
-        other = AudioPack(self.a.effects, self.folder)
+        other = RecordingArchive(self.folder)
         self.assertEqual(len(other.errors), 2)
         self.assertIsNone(other.get(s, "mix"))
-        self.assertIsNotNone(other.get(s, "voice"))
+        self.assertIsNone(other.get(s, "voice"))
         self.assertFalse(self.a.audition(s, "mix"))
         self.assertTrue(self.a.audition(s, "voice"))
         self.a.stop_preview()
@@ -156,22 +157,51 @@ class AudioTests(unittest.TestCase):
         if not (data / "house_lo.mp3").exists() or not (data / "house_lo.ogg").exists():
             self.skipTest("SDL example clips not included in this build")
         for ext in ("mp3", "ogg"):
-            self.pack.install(Spell.LIGHTNING, "loop", data / f"house_lo.{ext}")
-            self.assertGreater(self.pack.get(Spell.LIGHTNING, "loop").get_length(), 1)
+            self.archive.install(Spell.LIGHTNING, "loop", data / f"house_lo.{ext}")
+            self.assertGreater(self.archive.get(Spell.LIGHTNING, "loop").get_length(), 1)
+
+    def test_only_bundled_voices_are_read(self):
+        # Record actual reads while real local overrides may be present.
+        from ar.audio_pack import _read
+
+        with patch("ar.audio_pack._read", wraps=_read) as read:
+            pack = AudioPack({})
+        self.assertFalse(pack.errors)
+        self.assertEqual(
+            [c.args[0] for c in read.call_args_list],
+            [JAPANESE / (s.name.lower() + ".wav") for s in Spell],
+        )
+
+    def test_missing_voice_does_not_fall_back_to_recordings(self):
+        self.archive.install(Spell.CLONE, "voice", self.call)
+        with patch("ar.audio_pack.JAPANESE", self.folder):
+            pack = AudioPack({(Spell.CLONE, "effect"): self.pack.get(Spell.CLONE, "effect")})
+        self.assertIn((Spell.CLONE, "voice"), pack.errors)
+        self.assertIsNone(pack.get(Spell.CLONE, "voice"))
+        self.assertIsNotNone(pack.get(Spell.CLONE, "effect"))
 
     def test_fire_cues(self):
         for spell, count in [(Spell.PHOENIX, 7), (Spell.FIRE, 1)]:
             self.a.stop_preview()
-            self.pack.install(spell, "effect", self.call)
+            self.archive.install(spell, "effect", self.call)
             state = SimpleNamespace(spell=spell, started=0.0, intro=0.0)
             self.a.update(state, 0.54)
             self.assertFalse(self.a.shots[0].get_busy())
+            self.a.update(state, 0.55)
+            clip = self.pack.get(spell, "effect")
+            self.assertIs(self.a.shots[0].get_sound(), clip)
+            pcm = pg.sndarray.array(clip).astype(float)
+            window = round(0.05 * RATE)
             for i in range(count):
-                self.a.update(state, 0.55 + i * 0.275)
-                self.assertEqual(self.a.shot_index, i)
-                self.assertIs(self.a.shots[i % 3].get_sound(), self.pack.get(spell, "effect"))
+                pos = round(RATE * (i * 0.275 + (1.04 if count == 7 else 1.48)))
+                before = pcm[pos - window : pos]
+                hit = pcm[pos : pos + window]
+                self.assertGreater(np.mean(hit**2), 1.5 * np.mean(before**2))
+                if count == 7 and i < 6:
+                    self.assertGreater(np.std(hit[:, i % 2]), np.std(hit[:, 1 - i % 2]))
+            self.a.shots[0].stop()
             self.a.update(state, 2.9)
-            self.assertEqual(self.a.shot_index, count - 1)
+            self.assertFalse(any(ch.get_busy() for ch in self.a.shots))
 
     def test_intro_keeps_anchor_and_preserves_effect_duration(self):
         s = Session()
@@ -190,7 +220,7 @@ class AudioTests(unittest.TestCase):
         self.assertFalse(s.busy)
 
     def test_face_and_fire_use_same_clock_after_voice(self):
-        self.pack.install(Spell.FIRE, "effect", self.call)
+        self.archive.install(Spell.FIRE, "effect", self.call)
         s = Session()
         delay = self.a.intro(Spell.FIRE)
         s.select(Spell.FIRE, 0.0, delay)
@@ -279,7 +309,7 @@ class AudioTests(unittest.TestCase):
             f.setparams((1, 2, RATE, 0, "NONE", "not compressed"))
             f.writeframes(bytes(RATE))
         with self.assertRaises(ValueError):
-            self.pack.install(Spell.LIGHTNING, "loop", invalid)
-        self.assertFalse(self.pack.is_custom(Spell.LIGHTNING, "loop"))
+            self.archive.install(Spell.LIGHTNING, "loop", invalid)
+        self.assertIsNone(self.archive.get(Spell.LIGHTNING, "loop"))
         with self.assertRaises(ValueError):
-            self.pack.install(Spell.FIRE, "loop", self.call)
+            self.archive.install(Spell.FIRE, "loop", self.call)

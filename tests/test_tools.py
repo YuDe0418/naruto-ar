@@ -221,8 +221,18 @@ class RecognitionTests(unittest.TestCase):
         self.assertFalse(out[450:].any())
 
     def test_guide_reference_resolution(self):
-        for i in range(13):
-            self.assertEqual(max(reference(i, 260).size), 260)
+        seals = [reference(i, 260) for i in range(12)]
+        self.assertEqual(len({im.tobytes() for im in seals}), 12)
+        for im in seals:
+            self.assertEqual(im.width, 260)
+            self.assertLess(im.height, im.width)
+            # The original sheet has a black frame around every cell.
+            pixels = np.asarray(im)
+            self.assertGreater(pixels[[0, -1]].mean(), 220)
+        root = Path(__file__).resolve().parents[1]
+        with Image.open(root / "tools/collector/ui/cross.png") as cross:
+            expected = cross.convert("RGB").resize((260, 260), Image.Resampling.LANCZOS)
+        self.assertEqual(reference(12, 260).tobytes(), expected.tobytes())
 
     def test_mock_window_keys(self):
         model = SimpleNamespace(

@@ -1,4 +1,4 @@
-# 八術日語合成備援
+# 八術日語合成語音
 
 此資料夾內的八個 WAV 由 [make_calls.py](../../make_calls.py) 使用 [pyopenjtalk-plus 0.4.1.post10](https://pypi.org/project/pyopenjtalk-plus/0.4.1.post10/) 與 **HTS Voice “Mei”** 合成。已調整語速和音高、裁除首尾靜音、加入短反射聲並調整峰值。這些合成音檔與使用者自行匯入的動畫錄音分開保存。
 
