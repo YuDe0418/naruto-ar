@@ -22,6 +22,12 @@ Windows 安裝 64 位元 Python 3.12 後，雙擊根目錄的 **start-ar.bat**�
 
 雙擊 **start-detector.bat**，手腕和雙手入鏡。辨識器會顯示手數、候選分數、計時和最後確認的印。按 Q 或 Esc 離開。與主程式分開啟動。模型比較與測試限制見 [辨識說明](tools/landmarks/README.md)。
 
+## 手勢辨識參考來源
+
+NarutoAR 的手勢辨識流程參考 [donsolo-khalifa/PoseClassificationCvzone](https://github.com/donsolo-khalifa/PoseClassificationCvzone)，從影像擷取關鍵點、訓練機器學習分類器，再用於即時辨識。
+
+本專題針對雙手結印自行實作。系統以 MediaPipe Tasks 擷取每隻手的 21 個關鍵點，將雙手座標一起正規化以保留相對位置，再用 scikit-learn 分類。雙手未定位完整或信心不足時不確認結印。詳見[特徵設計與判定方式](tools/landmarks/README.md#辨識方式)。
+
 ## 在 Windows 開始拍攝
 
 準備 Python 3.9 以上版本及 Edge 或 Chrome。在專案根目錄開啟 PowerShell，執行
