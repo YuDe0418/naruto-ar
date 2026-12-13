@@ -24,9 +24,11 @@ Windows 安裝 64 位元 Python 3.12 後，雙擊根目錄的 **start-ar.bat**�
 
 ## 手勢辨識參考來源
 
-NarutoAR 的手勢辨識流程參考 [donsolo-khalifa/PoseClassificationCvzone](https://github.com/donsolo-khalifa/PoseClassificationCvzone)，從影像擷取關鍵點、訓練機器學習分類器，再用於即時辨識。
+感謝 [donsolo-khalifa](https://github.com/donsolo-khalifa) 分享 [PoseClassificationCvzone](https://github.com/donsolo-khalifa/PoseClassificationCvzone)。作者已於 2026 年 12 月 13 日透過電子郵件同意本團隊在非商業學術專題中使用、修改相關程式碼，並隨作品集在 GitHub 發布。
 
-本專題針對雙手結印自行實作。系統以 MediaPipe Tasks 擷取每隻手的 21 個關鍵點，將雙手座標一起正規化以保留相對位置，再用 scikit-learn 分類。雙手未定位完整或信心不足時不確認結印。詳見[特徵設計與判定方式](tools/landmarks/README.md#辨識方式)。
+NarutoAR 參考該專案的關鍵點擷取、分類器訓練與即時推論流程，自行實作雙手結印辨識。系統將雙手 42 個關鍵點一起正規化，保留兩手的相對位置，並加入信心門檻與時間穩定判斷。
+
+[辨識方式](tools/landmarks/README.md#辨識方式) · [第三方來源與授權聲明 / Third-party notices](THIRD_PARTY_NOTICES.md)
 
 ## 在 Windows 開始拍攝
 
