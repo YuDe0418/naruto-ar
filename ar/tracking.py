@@ -26,23 +26,12 @@ class Result:
     hands: tuple = ()
 
 
-def palm_up(points, side):
-    """World-space normal in the mirrored selfie frame (+y down, +z away)."""
-    if not points or len(points) < 21:
-        return False
-    xyz = np.array([(p.x, p.y, p.z) for p in points])
-    normal = np.cross(xyz[5] - xyz[0], xyz[17] - xyz[0])
-    normal *= -1.0 if side == "Right" else 1.0
-    norm = np.linalg.norm(normal)
-    return bool(norm > 1e-6 and normal[1] < -0.50 * norm)
-
-
-def hand(points, side, aspect, world=None):
+def hand(points, side, aspect):
     xyz = np.array([(p.x * aspect, p.y, p.z * aspect) for p in points])
     center = xyz[[0, 5, 9, 13, 17]].mean(axis=0)
     width = np.linalg.norm(xyz[5] - xyz[17])
     length = np.linalg.norm(xyz[0] - xyz[9])
-    # Use depth too so a palm facing up can be seen edge-on.
+    # Include depth so extended fingers can also be recognized edge-on.
     folded = 0
     for tip in (8, 12, 16, 20):
         a, b = xyz[tip] - xyz[tip - 2], xyz[tip - 3] - xyz[tip - 2]
@@ -59,7 +48,6 @@ def hand(points, side, aspect, world=None):
         (points[0].x, points[0].y),
         side,
         folded <= 1,
-        palm_up(world, side),
     )
 
 
@@ -154,10 +142,8 @@ class Tracker:
         if key == "hand":
             result = model.detect(image)
             return [
-                hand(pts, labels[0].category_name, w / h, world)
-                for pts, labels, world in zip(
-                    result.hand_landmarks, result.handedness, result.hand_world_landmarks
-                )
+                hand(pts, labels[0].category_name, w / h)
+                for pts, labels in zip(result.hand_landmarks, result.handedness)
             ], None
         if key == "face":
             targets = []

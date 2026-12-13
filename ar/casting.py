@@ -59,7 +59,6 @@ class Target:
     wrist: tuple = (0.5, 0.7)
     side: str = ""
     opened: bool = True
-    up: bool = False
 
 
 class Session:
@@ -257,7 +256,6 @@ class Session:
                 p.wrist,
                 p.side,
                 p.opened,
-                p.up,
             )
         self.anchor, self.last_seen = p, now
 

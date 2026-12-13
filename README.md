@@ -2,7 +2,7 @@
 
 影像處理期末專題｜用筆電鏡頭辨識雙手結印，依照結印順序觸發即時 AR 特效。
 
-目前可用 [Collector v0.1.2](tools/collector/README.md) 拍攝、[Trainer v0.1.3](tools/trainer/README.md) 訓練模型與 [Detector v0.1.3](tools/detector/README.md) 測試辨識。[NarutoAR v1.0.0 主程式](ar/README.md) 支援六種結印忍術、掌心向上施放螺旋丸，以及閉單眼施放無限月讀。Collector 視窗仍沿用早期名稱 Shinobi Vision。
+目前可用 [Collector v0.1.2](tools/collector/README.md) 拍攝、[Trainer v0.1.3](tools/trainer/README.md) 訓練模型與 [Detector v0.1.3](tools/detector/README.md) 測試辨識。[NarutoAR v1.0.1 主程式](ar/README.md) 支援六種結印忍術、張開手掌施放螺旋丸，以及閉單眼施放無限月讀。Collector 視窗仍沿用早期名稱 Shinobi Vision。
 
 ## 直接玩八種忍術
 

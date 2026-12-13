@@ -17,6 +17,7 @@ import numpy as np
 import moderngl as gl
 from PIL import Image, ImageDraw
 
+from ar import __version__
 from ar.models import CACHE
 from ar.practice import Practice, Mode, SEQUENCES
 from ar.casting import Spell, Session, Target
@@ -54,7 +55,7 @@ def pose_input(neutral, t):
 
 
 def motion_preview(folder, renderer, frame, wink, neutral, open_eye, mask, audio):
-    """Record gameplay with a synthetic camera, fixed hand marker and no audio."""
+    """Record gameplay with a synthetic camera, simulated hand motion and no audio."""
     size = (1280, 720)
     fps = 24
     out = folder / "preview.mp4"
@@ -73,15 +74,13 @@ def motion_preview(folder, renderer, frame, wink, neutral, open_eye, mask, audio
     )
     sc = zoom(size)
     info = pill(sc, "合成人像　／　無聲測試")
-    hand = Target(0.24, 0.64, 0.13)
+    hand = Target(0.24, 0.64, 0.13, side="Left")
     try:
         for spell, variant, duration in timeline:
             session.reset()
             session.guide = spell
             lead = 4 if spell == Spell.SUMMON else 0
             session.mode = Mode.FREE if variant else Mode.GUIDE
-            if not lead and spell != Spell.MOON:
-                session.select(spell, 0.0)
             for step in range(-lead * fps, duration * fps):
                 t = step / fps
                 closed = spell == Spell.MOON and t < 3.12
@@ -93,7 +92,7 @@ def motion_preview(folder, renderer, frame, wink, neutral, open_eye, mask, audio
                 if spell == Spell.SUMMON and step == 0:
                     assert session.spell == spell
                 target = (
-                    hand
+                    replace(hand, x=hand.x + 0.08 * sin(t * pi / 1.5))
                     if spell == Spell.SPHERE
                     else open_eye
                     if closed
@@ -101,14 +100,19 @@ def motion_preview(folder, renderer, frame, wink, neutral, open_eye, mask, audio
                     if spell == Spell.SUMMON
                     else neutral
                 )
-                if step >= 0:
+                if spell == Spell.SPHERE and not session.busy:
+                    session.idle_sample([], [target], t)
+                elif step >= 0:
                     session.track([target], t)
                 session.tick(t)
+                if spell == Spell.SPHERE and step >= fps:
+                    assert session.auto_sphere and session.started == 0.0
+                    assert session.need_sample(t) == (t < 3.0)
                 if spell == Spell.MOON and step == 3 * fps:
                     assert session.moon_since == 3.0
                     renderer.matte(session.generation, mask)
                 renderer.draw(size, session, t, wink if closed else frame)
-                if spell == Spell.SUMMON or session.busy:
+                if spell in (Spell.SUMMON, Spell.SPHERE) or session.busy:
                     draw_ui(renderer, session, t, None, audio, False, "", -5)
                 renderer.paste("tester", info, round((size[0] - info.width) / 2), round(27 * sc))
                 pixels = np.frombuffer(surface.read(), np.uint8).reshape(size[1], size[0], 3)
@@ -129,7 +133,7 @@ def motion_preview(folder, renderer, frame, wink, neutral, open_eye, mask, audio
 
 
 def preview():
-    folder = CACHE / "v100"
+    folder = CACHE / ("v" + __version__.replace(".", ""))
     folder.mkdir(exist_ok=True, parents=True)
     face, wink = frames()
     tracker = Tracker()
@@ -204,10 +208,21 @@ def preview():
             for name, control in (("turn", 3.43), ("blink", 4.10)):
                 session.track([pose_input(neutral, control)], 5.0)
                 render(f"{name}{i}", None, 5.0)
-        session.stop()
-        session.select(Spell.SPHERE, 0.0)
-        hand = Target(0.24, 0.64, 0.13)
-        session.track([hand], 0.0)
+        session = Practice(Mode.GUIDE)
+        session.guide = Spell.SPHERE
+        session.status = "模擬"
+        render("sphere-guide", None, 0.0, ui=True)
+        hand = Target(0.24, 0.64, 0.13, side="Left")
+        for step in range(29):
+            t = step / 10
+            if session.busy:
+                session.track([hand], t)
+            else:
+                session.idle_sample([], [hand], t)
+            session.tick(t)
+            if step == 10:
+                assert session.auto_sphere and session.started == 0.0
+                render("sphere-charge", None, t, ui=True)
         for j, (t, stage) in enumerate(
             ((2.9, "蓄力"), (3.44, "射向鏡頭"), (4.01, "衝擊波"), (4.27, None))
         ):
@@ -215,7 +230,7 @@ def preview():
             session.tick(t)
             assert session.spell == Spell.SPHERE
             render(f"sphere{j}", ("螺旋丸　／　" + stage) if stage else None, t)
-        session.stop()
+        session = Session()
         open_eye, _ = pose(wink)
         print("open eye", open_eye.wink)
         assert open_eye.wink == 0
@@ -244,7 +259,7 @@ def preview():
         assert reverse.wink == 1
         sheet = Image.new("RGB", (1572, 80 + 332 * 4), "#141215")
         d = ImageDraw.Draw(sheet)
-        d.text((14, 11), "NarutoAR   /   v1.0.0", font=font(30), fill="#f0d9b4")
+        d.text((14, 11), f"NarutoAR   /   v{__version__}", font=font(30), fill="#f0d9b4")
         d.text((1558, 19), "合成人像　·　離屏特效預覽", font=font(20), fill="#cdae84", anchor="ra")
         for i, (tile, label) in enumerate(tiles):
             x, y = 10 + i % 3 * 521, 67 + i // 3 * 332

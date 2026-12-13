@@ -1,5 +1,6 @@
 """Camera-independent timing, arbitration and gesture checks."""
 
+from math import cos, sin, pi
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock
@@ -7,7 +8,7 @@ from dataclasses import replace
 
 from ar.practice import Practice, Mode, SEQUENCES
 from ar.casting import Spell, Target
-from ar.tracking import palm_up
+from ar.tracking import hand
 from ar.face import Face, Eye
 
 
@@ -145,7 +146,7 @@ class SealTests(unittest.TestCase):
             (eye, replace(eye, height=0.005, blink=0.95)), ((0.42, 0.6), (0.59, 0.6)), 0.35, 0.0
         )
         for i in range(4):
-            self.s.idle_sample([face], [Target(0.42, 0.52, 0.11, up=True)], i * 0.1)
+            self.s.idle_sample([face], [Target(0.42, 0.52, 0.11)], i * 0.1)
         self.assertEqual(self.s.spell, Spell.MOON)
         self.assertFalse(self.s.accepts_seals)
 
@@ -153,37 +154,102 @@ class SealTests(unittest.TestCase):
 class PalmTests(unittest.TestCase):
     def setUp(self):
         self.s = Practice()
-        self.up = Target(0.5, 0.51, 0.15, side="Right", up=True)
+        self.palm = Target(0.5, 0.51, 0.15, side="Right")
 
-    def test_gravity_and_handedness(self):
-        points = [SimpleNamespace(x=0.0, y=0.0, z=0.0) for _ in range(21)]
-        points[5].x = 0.035
-        points[17].x = -0.035
-        points[5].z = points[17].z = -0.08
-        self.assertTrue(palm_up(points, "Right"))
-        self.assertFalse(palm_up(points, "Left"))
-        points[5], points[17] = points[17], points[5]
-        self.assertTrue(palm_up(points, "Left"))
-        points[5].y = points[17].y = -0.08
-        points[5].z = points[17].z = 0.0
-        self.assertFalse(palm_up(points, "Left"))
-        self.assertFalse(palm_up([], "Right"))
+    @staticmethod
+    def open_hand(side, angle):
+        # Rotate four extended fingers about the wrist. No world-space
+        # landmarks or orientation score should be needed to cast.
+        points = [SimpleNamespace(x=0.5, y=0.65, z=0.0) for _ in range(21)]
+        for index in (5, 9, 13, 17):
+            for joint in range(4):
+                offset = 0.1 + 0.035 * joint
+                points[index + joint] = SimpleNamespace(
+                    x=0.5 + (0.005 if side == "Right" else -0.005) * (index - 11),
+                    y=0.65 - offset * cos(angle),
+                    z=offset * sin(angle),
+                )
+        return hand(points, side, 16 / 9)
 
-    def test_vertical_hand_two_hands_and_alternating_hands_do_not_start(self):
-        left = replace(self.up, side="Left")
-        for i in range(20):
-            self.s.idle_sample([], [replace(self.up, up=False)], i * 0.1)
-            self.s.idle_sample([], [self.up, left], i * 0.1 + 0.01)
-            self.s.idle_sample([], [left if i % 2 else self.up], i * 0.1 + 0.02)
+    def test_either_hand_can_rotate_during_free_and_guided_charge(self):
+        for mode in (Mode.FREE, Mode.GUIDE):
+            for side in ("Left", "Right"):
+                with self.subTest(mode=mode, side=side):
+                    s = Practice(mode)
+                    if mode == Mode.GUIDE:
+                        s.choose(Spell.SPHERE, 0.0, Mock())
+                    for i in range(30):
+                        t = i / 10
+                        p = self.open_hand(side, pi * i / 20)
+                        self.assertTrue(p.opened)
+                        if s.busy:
+                            s.track([p], t)
+                        else:
+                            s.idle_sample([], [p], t)
+                        s.tick(t)
+                    self.assertEqual(s.started, 0.0)
+                    self.assertEqual(s.anchor.side, side)
+                    self.assertEqual(s.last_seen, 2.9)
+                    s.tick(3.0)
+                    self.assertEqual(s.spell, Spell.SPHERE)
+                    self.assertFalse(s.need_sample(3.0))
+
+    def test_fist_two_hands_and_alternating_hands_do_not_start_free_cast(self):
+        left = replace(self.palm, side="Left")
+        fist = replace(self.palm, closed=True, opened=False)
+        for i in range(10):
+            self.s.idle_sample([], [fist], i / 10)
+        for i in range(10):
+            self.s.idle_sample([], [self.palm, left], 1 + i / 10)
+        for i in range(10):
+            self.s.idle_sample([], [left if i % 2 else self.palm], 2 + i / 10)
+        self.assertFalse(self.s.busy)
+
+    def test_snake_seal_wins_even_when_hands_overlap(self):
+        audio = Mock()
+        for i in range(11):
+            t = i * 0.05
+            self.s.seal(5, 0.9, t, t, audio)
+            self.s.idle_sample([], [self.palm], t)
+        self.assertEqual(self.s.goal, Spell.FIRE)
+        self.assertEqual(self.s.progress, 1)
+        self.assertFalse(self.s.busy)
+
+    def test_stale_seal_does_not_block_an_open_palm(self):
+        self.s.seal(5, 0.95, 0.0, 0.0, Mock())
+        for i in range(5):
+            self.s.idle_sample([], [self.palm], 0.4 + i * 0.1)
+        self.assertEqual(self.s.spell, Spell.SPHERE)
+
+    def test_guided_charge_follows_original_hand_when_other_hand_enters(self):
+        self.s.switch(Mode.GUIDE, 0.0)
+        self.s.choose(Spell.SPHERE, 0.0, Mock())
+        other = replace(self.palm, side="Left", x=0.25, size=0.08)
+        for i in range(5):
+            self.s.idle_sample([], [other, self.palm], i * 0.1)
+        for i in range(1, 7):
+            t = 0.4 + i * 0.1
+            self.s.track([other, replace(self.palm, x=0.5 + 0.02 * i)], t)
+            self.s.tick(t)
+        self.assertEqual(self.s.anchor.side, "Right")
+        self.assertGreater(self.s.anchor.x, 0.55)
+
+    def test_closing_the_casting_hand_cancels(self):
+        for i in range(5):
+            self.s.idle_sample([], [self.palm], i * 0.1)
+        self.assertTrue(self.s.auto_sphere)
+        fist = replace(self.palm, opened=False, closed=True)
+        for i in range(5):
+            self.s.track([fist], 0.5 + i * 0.1)
         self.assertFalse(self.s.busy)
 
     def test_three_seconds_total_and_no_repeat(self):
         for i in range(30):
             t = i * 0.1
             if self.s.busy:
-                self.s.track([self.up], t)
+                self.s.track([self.palm], t)
             else:
-                self.s.idle_sample([], [self.up], t)
+                self.s.idle_sample([], [self.palm], t)
             self.s.tick(t)
         self.assertEqual(self.s.spell, Spell.SPHERE)
         self.assertEqual(self.s.started, 0.0)
@@ -192,18 +258,18 @@ class PalmTests(unittest.TestCase):
         self.assertFalse(self.s.need_sample(3.0))
         self.s.tick(5.0)
         for i in range(10):
-            self.s.idle_sample([], [self.up], 5.1 + i * 0.1)
+            self.s.idle_sample([], [self.palm], 5.1 + i * 0.1)
         self.assertFalse(self.s.busy)
         for i in range(6):
             self.s.idle_sample([], [], 6.2 + i * 0.1)
         for i in range(6):
-            self.s.idle_sample([], [self.up], 7.0 + i * 0.1)
+            self.s.idle_sample([], [self.palm], 7.0 + i * 0.1)
         self.assertTrue(self.s.busy)
 
-    def test_lowering_palm_cancels_charge(self):
+    def test_lost_palm_cancels_charge(self):
         for i in range(5):
-            self.s.idle_sample([], [self.up], i * 0.1)
+            self.s.idle_sample([], [self.palm], i * 0.1)
         self.assertTrue(self.s.busy)
-        self.s.track([replace(self.up, up=False)], 0.6)
+        self.s.track([], 0.6)
         self.s.tick(0.75)
         self.assertFalse(self.s.busy)

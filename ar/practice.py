@@ -166,8 +166,19 @@ class Practice(Session):
         if not self.special(Spell.SPHERE) or self.wink_since is not None:
             self.palm_at = None
             return
-        # Only a single open, upward-facing palm may arm a free cast.
-        palm = hands[0] if len(hands) == 1 and hands[0].up and hands[0].opened else None
+        # Overlapping hands (especially Snake) can look like one open hand.
+        # Let a recent first seal finish its 0.4 s dwell before arming a sphere.
+        if self.mode == Mode.FREE and (
+            len(hands) > 1
+            or (self.detected in FIRST_SIGN and abs(stamp - self.sampled) <= SAMPLE_GAP)
+        ):
+            self.palm_at = None
+            return
+        palm = max(
+            (p for p in hands if p.opened and not p.closed),
+            key=lambda p: (self.palm_at is not None and p.side == self.palm_side, p.size),
+            default=None,
+        )
         if palm is None:
             self.palm_at = None
             if self.lowered is None:
@@ -197,12 +208,12 @@ class Practice(Session):
 
     def track(self, targets, now):
         if self.auto_sphere and self.age(now) < LAUNCH:
-            targets = [p for p in targets if (len(targets) == 1 and p.up and p.opened) or p.closed]
+            targets = [p for p in targets if p.opened or p.closed]
         super().track(targets, now)
 
     def tick(self, now, frame=None):
         self.expire(now)
         if self.auto_sphere and self.age(now) < LAUNCH and now - self.last_seen > SAMPLE_GAP:
             self.stop()
-            self.info("請重新抬手，維持掌心向上", now, 2)
+            self.info("請重新張開手掌，讓手腕入鏡", now, 2)
         super().tick(now, frame)

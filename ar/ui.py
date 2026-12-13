@@ -286,7 +286,7 @@ def countdown(sc, step, palm=False):
     d.rounded_rectangle((0, 0, 323, 70), radius=9, fill=DARK, outline="#bd8852")
     d.text(
         (162, 24),
-        ("保持掌心向上" if palm else "保持單眼閉合") + f"　{(30 - step) * 0.1:.1f} 秒",
+        ("保持手掌張開" if palm else "保持單眼閉合") + f"　{(30 - step) * 0.1:.1f} 秒",
         fill=WHITE,
         font=font(20),
         anchor="mm",
@@ -352,7 +352,7 @@ def guide_card(sc, spell, step):
         d.text((146, 182), "瞳" if moon else "掌", font=font(83, True), anchor="mm", fill=WHITE)
         d.text(
             (146, 295),
-            "閉一隻眼" if moon else "單手掌心向上",
+            "閉一隻眼" if moon else "張開任一手掌",
             font=font(27),
             anchor="mm",
             fill=WHITE,
