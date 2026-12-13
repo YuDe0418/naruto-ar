@@ -50,6 +50,6 @@ Windows 隱藏視窗以驗證照重播，六招自由及引導鳳仙火各一次
 
 ## 辨識方式
 
-參考 [PoseClassificationCvzone](https://github.com/donsolo-khalifa/PoseClassificationCvzone) 的擷取、分類、推論流程。未確認其授權，程式自行實作。沿用專案既有 MediaPipe Tasks，不另載入 CVZone、人體骨架或臉部分類器。
+參考 [PoseClassificationCvzone](https://github.com/donsolo-khalifa/PoseClassificationCvzone) 的擷取、分類、推論流程。原作者已於 2026 年 12 月 13 日以電子郵件同意本專題的使用申請，詳見[第三方來源與授權聲明](../../THIRD_PARTY_NOTICES.md)。本專題自行實作雙手結印辨識。沿用專案既有 MediaPipe Tasks，不另載入 CVZone、人體骨架或臉部分類器。
 
 所有輸入先統一為自拍鏡像，缺手時嘗試反向偵測。若僅定位一手，以該手為中心局部搜尋雙手並還原全圖座標，不用真實框。按手腕位置固定順序，兩手共用中心和尺度。深度以各自手腕為原點，跨手距離只用 XY。126 座標加上指節、指尖、掌面、腕距與比例，共 215 維。平均兩種鏡像的機率，缺手、低信心、首兩名差距不足 0.15 或負類均拒絕。穩定累計 0.4 秒才確認，短暫漏判可保留進度但不累計漏判時間，持續同印只觸發一次。
